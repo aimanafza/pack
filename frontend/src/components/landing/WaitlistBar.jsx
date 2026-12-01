@@ -2,20 +2,11 @@ import { useState } from 'react'
 import api from '../../utils/api.js'
 import styles from './WaitlistBar.module.css'
 
-const DISMISSED_KEY = 'pack_waitlist_bar_closed'
-
-function wasDismissed() {
-  try {
-    return localStorage.getItem(DISMISSED_KEY) === '1'
-  } catch {
-    return false
-  }
-}
-
 // The thin black bar across the top of the landing page: Coming Soon, and an
-// email field to join the waitlist without scrolling. Closing it is remembered.
+// email field to join the waitlist without scrolling. Closing it hides it for this
+// visit only; it's back on the next reload.
 export default function WaitlistBar() {
-  const [hidden, setHidden] = useState(wasDismissed)
+  const [hidden, setHidden] = useState(false)
   const [email, setEmail] = useState('')
   const [status, setStatus] = useState('idle') // idle | loading | success | error
   // What PACK says back: joined, or already asked (same email again)
@@ -26,7 +17,6 @@ export default function WaitlistBar() {
 
   function close() {
     setHidden(true)
-    try { localStorage.setItem(DISMISSED_KEY, '1') } catch { /* closes for this visit only */ }
   }
 
   async function join(e) {
