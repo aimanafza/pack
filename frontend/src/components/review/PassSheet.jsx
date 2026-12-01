@@ -1,6 +1,7 @@
 import { useRef } from 'react'
 import { motion } from 'framer-motion'
 import styles from './PassSheet.module.css'
+import Chevron from '../ui/Chevron.jsx'
 
 export default function PassSheet({ onRestyle, onSkip, onDone, onDismiss }) {
   const touchStartY = useRef(null)
@@ -41,11 +42,11 @@ export default function PassSheet({ onRestyle, onSkip, onDone, onDismiss }) {
         <div className={styles.options}>
           <button className={styles.option} onClick={onRestyle}>
             <span className={styles.optionLabel}>Keep some pieces, restyle the rest</span>
-            <span className={styles.optionArrow}>→</span>
+            <span className={styles.optionArrow}><Chevron /></span>
           </button>
           <button className={styles.option} onClick={onSkip}>
             <span className={styles.optionLabel}>Skip this outfit entirely</span>
-            <span className={styles.optionArrow}>→</span>
+            <span className={styles.optionArrow}><Chevron /></span>
           </button>
           <button className={`${styles.option} ${styles.optionMuted}`} onClick={onDone}>
             <span className={styles.optionLabel}>I'm done packing</span>

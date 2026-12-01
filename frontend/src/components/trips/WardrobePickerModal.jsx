@@ -15,11 +15,13 @@ const FILTERS = [
   { label: 'Accessories', value: 'accessory' },
 ]
 
-export default function WardrobePickerModal({ selectedIds = [], onConfirm, onClose }) {
+// `initialFilter` opens on one category; `single` picks one piece and closes, for
+// swapping a single slot in a look.
+export default function WardrobePickerModal({ selectedIds = [], onConfirm, onClose, initialFilter = 'all', single = false, title = 'Choose items' }) {
   const [items, setItems] = useState([])
   const [loading, setLoading] = useState(true)
   const [picked, setPicked] = useState(new Set(selectedIds))
-  const [activeFilter, setActiveFilter] = useState('all')
+  const [activeFilter, setActiveFilter] = useState(initialFilter)
   const [search, setSearch] = useState('')
 
   useEffect(() => {
@@ -29,6 +31,11 @@ export default function WardrobePickerModal({ selectedIds = [], onConfirm, onClo
   }, [])
 
   function toggle(id) {
+    if (single) {
+      const item = items.find(i => (i.id || i._id) === id)
+      if (item) onConfirm([item])
+      return
+    }
     setPicked(prev => {
       const next = new Set(prev)
       next.has(id) ? next.delete(id) : next.add(id)
@@ -55,7 +62,7 @@ export default function WardrobePickerModal({ selectedIds = [], onConfirm, onClo
         transition={{ duration: 0.18, ease: 'easeOut' }}
       >
         <div className={styles.header}>
-          <p className={styles.title}>Choose items</p>
+          <p className={styles.title}>{title}</p>
           <button type="button" className={styles.closeBtn} onClick={onClose} aria-label="Close">×</button>
         </div>
 
@@ -134,7 +141,7 @@ export default function WardrobePickerModal({ selectedIds = [], onConfirm, onClo
           )}
         </div>
 
-        <div className={styles.footer}>
+        {!single && <div className={styles.footer}>
           <p className={styles.selectionCount}>
             {picked.size === 0 ? 'No items selected' : `${picked.size} item${picked.size > 1 ? 's' : ''} selected`}
           </p>
@@ -146,7 +153,7 @@ export default function WardrobePickerModal({ selectedIds = [], onConfirm, onClo
           >
             Confirm selection
           </button>
-        </div>
+        </div>}
       </motion.div>
     </div>
   )

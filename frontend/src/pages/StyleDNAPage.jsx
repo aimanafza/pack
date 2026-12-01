@@ -6,6 +6,7 @@ import { useWardrobe } from '../hooks/useWardrobe.js'
 import api from '../utils/api.js'
 import styles from './StyleDNAPage.module.css'
 import BackLink from '../components/ui/BackLink.jsx'
+import Chevron from '../components/ui/Chevron.jsx'
 
 export default function StyleDNAPage() {
   const user = useStore((s) => s.user)
@@ -182,7 +183,7 @@ export default function StyleDNAPage() {
           <ul className={styles.gapList}>
             {styleDNA.style_gaps.map((gap, i) => (
               <li key={i} className={styles.gapItem}>
-                <span className={styles.gapArrow}>→</span>
+                <span className={styles.gapArrow}><Chevron size={12} /></span>
                 {gap}
               </li>
             ))}

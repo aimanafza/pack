@@ -1,0 +1,227 @@
+/* The Plan month: thin warm lines, serif dates, the day's look as small cut-outs. */
+
+.calendar {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  color: var(--color-text-primary);
+}
+
+.monthRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+}
+
+.month {
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-size: var(--text-xl);
+  line-height: var(--leading-tight);
+  margin: 0;
+}
+
+.monthBtn {
+  width: 44px;
+  height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--color-bg-primary);
+  border: 0.5px solid var(--color-border-medium);
+  border-radius: 0;
+  color: var(--color-text-primary);
+  cursor: pointer;
+  transition: border-color 0.15s;
+}
+
+.monthBtn:hover:not(:disabled) {
+  border-color: var(--color-text-primary);
+}
+
+.monthBtn:disabled {
+  color: var(--color-text-tertiary);
+  border-color: var(--color-border-light);
+  cursor: default;
+}
+
+.weekdays {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  font-family: var(--font-body);
+  font-size: var(--text-xs);
+  letter-spacing: var(--tracking-wider);
+  text-transform: uppercase;
+  color: var(--color-text-secondary);
+  padding: 0 var(--space-2);
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  border-top: 0.5px solid var(--color-border-light);
+  border-left: 0.5px solid var(--color-border-light);
+}
+
+.cell {
+  position: relative;
+  min-height: 132px;
+  padding: var(--space-2);
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--space-1);
+  background: none;
+  border: none;
+  border-right: 0.5px solid var(--color-border-light);
+  border-bottom: 0.5px solid var(--color-border-light);
+  border-radius: 0;
+  text-align: left;
+  font-family: var(--font-body);
+  color: var(--color-text-primary);
+  cursor: pointer;
+  min-width: 0;
+  transition: background 0.15s;
+}
+
+.cell:hover:not(:disabled) {
+  background: var(--color-bg-primary);
+}
+
+.cell:focus-visible {
+  outline: 2px solid var(--color-text-primary);
+  outline-offset: -6px;
+}
+
+.num {
+  position: relative;
+  align-self: flex-end;
+  min-width: 28px;
+  text-align: center;
+  font-family: var(--font-display);
+  font-size: var(--text-lg);
+  font-weight: 400;
+  line-height: 1.1;
+}
+
+/* Today: the date in a small black square */
+.today .num {
+  background: var(--color-text-primary);
+  color: var(--color-text-inverse);
+  padding: 2px var(--space-1);
+}
+
+.outside .num,
+.past .num {
+  color: var(--color-text-tertiary);
+}
+
+.outside {
+  cursor: default;
+}
+
+.weather {
+  font-size: var(--text-xs);
+  color: var(--color-text-secondary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.thumbs {
+  display: flex;
+  gap: 2px;
+  margin-top: auto;
+}
+
+.thumb {
+  width: 34px;
+  height: 44px;
+  object-fit: contain;
+}
+
+.past .thumb {
+  opacity: 0.6;
+}
+
+.plan {
+  margin-top: auto;
+  align-self: stretch;
+  text-align: center;
+  padding: var(--space-2) var(--space-1);
+  background: var(--color-bg-primary);
+  border: 0.5px solid var(--color-border-medium);
+  font-size: var(--text-xs);
+  letter-spacing: var(--tracking-wide);
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.trip {
+  background: var(--color-text-primary);
+  color: var(--color-text-inverse);
+  font-family: var(--font-display);
+  font-size: var(--text-sm);
+  line-height: 1.2;
+  padding: 2px var(--space-2);
+  margin: 0 calc(-1 * var(--space-2)) 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+@media (max-width: 767px) {
+  .month {
+    font-size: var(--text-xl);
+  }
+
+  .weekdays {
+    font-size: 10px;
+    letter-spacing: var(--tracking-wide);
+    padding: 0;
+    text-align: center;
+  }
+
+  .cell {
+    min-height: 76px;
+    padding: var(--space-1);
+  }
+
+  .num {
+    font-size: var(--text-md);
+    min-width: 20px;
+  }
+
+  .weather {
+    display: none;
+  }
+
+  .thumbs {
+    justify-content: center;
+  }
+
+  /* One cut-out is enough to show a day is planned on a phone */
+  .thumb:not(:first-child) {
+    display: none;
+  }
+
+  .thumb {
+    width: 24px;
+    height: 30px;
+  }
+
+  .plan {
+    align-self: center;
+    padding: 2px var(--space-1);
+    font-size: 10px;
+    letter-spacing: 0;
+  }
+
+  .trip {
+    font-family: var(--font-body);
+    font-size: 9px;
+    padding: 1px 2px;
+    margin: 0 calc(-1 * var(--space-1));
+  }
+}

@@ -2,6 +2,7 @@ import { useState } from 'react'
 import ItemScrollRow from './ItemScrollRow.jsx'
 import { formatWeight, useWeightUnit } from '../../utils/weight.js'
 import styles from './SwipeCard.module.css'
+import Chevron from '../ui/Chevron.jsx'
 
 export default function SwipeCard({ outfit, wardrobeById, packingList, onApprove, onReject }) {
   const [rationaleOpen, setRationaleOpen] = useState(false)
@@ -76,7 +77,7 @@ export default function SwipeCard({ outfit, wardrobeById, packingList, onApprove
             type="button"
             aria-expanded={rationaleOpen}
           >
-            Stylist's notes {rationaleOpen ? '↑' : '→'}
+            Stylist's notes <Chevron direction={rationaleOpen ? 'up' : 'down'} size={12} />
           </button>
           {rationaleOpen && (
             <div className={styles.rationaleBody}>

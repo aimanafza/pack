@@ -6,6 +6,10 @@
 }
 
 /* ─── Nav ─────────────────────────────────────────────── */
+.top {
+  position: relative;
+}
+
 .nav {
   position: absolute;
   top: 0;
@@ -42,10 +46,10 @@
 
 /* ─── Hero ────────────────────────────────────────────── */
 .hero {
-  min-height: 100vh;
   display: flex;
   align-items: center;
-  padding: 80px 0 var(--space-16);
+  /* Height follows the calendar, so the extension section starts right after it */
+  padding: 96px 0 var(--space-8);
 }
 
 .ctaBtn {

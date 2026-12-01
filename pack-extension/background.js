@@ -7,6 +7,22 @@
 // Must be called at service worker startup, not inside a listener.
 chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: true }).catch(() => {})
 
+// The toolbar mark: ink on a light browser, cream in dark mode (reported by pages)
+let toolbarDark = null
+function setToolbarIcon(dark) {
+  if (dark === toolbarDark) return
+  toolbarDark = dark
+  const tone = dark ? '-cream' : ''
+  chrome.action.setIcon({
+    path: {
+      16: `icons/icon16${tone}.png`,
+      32: `icons/icon32${tone}.png`,
+      48: `icons/icon48${tone}.png`,
+      128: `icons/icon128${tone}.png`,
+    },
+  }).catch(() => {})
+}
+
 chrome.runtime.onMessage.addListener((message, sender) => {
   const tabId = sender.tab?.id
   if (message.type === 'PRODUCT_DETECTED' && tabId != null) {
@@ -17,6 +33,8 @@ chrome.runtime.onMessage.addListener((message, sender) => {
     // Relayed by the content script from textpack.co after sign-in (it checks the origin).
     // Writing to storage triggers chrome.storage.onChanged in the side panel.
     chrome.storage.local.set({ pack_auth_token: message.token })
+  } else if (message.type === 'COLOR_SCHEME') {
+    setToolbarIcon(!!message.dark)
   } else if (message.type === 'OPEN_PANEL' && sender.tab) {
     // Fired by the floating button on product pages. Called straight away so
     // Chrome still counts it as part of the click.

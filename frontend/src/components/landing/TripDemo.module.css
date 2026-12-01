@@ -1,0 +1,1241 @@
+/* The Pack a trip film. Patterns follow the real screens: NewTripPage (labels,
+   inputs, pills, bag cards, reserved space, weight card, inspiration drop zone),
+   SwipeReviewPage (50/50 look and items, PASS / ADD TO BAG, the restyle sheet
+   and modal) and PackingPage (checklist and weight panel). */
+
+.demo {
+  display: flex;
+  justify-content: center;
+}
+
+.stage {
+  /* The phone's screen below the status bar; the strip under it holds the home bar */
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  margin-bottom: 20px;
+  overflow: hidden;
+  container-type: inline-size;
+  font-family: var(--font-body);
+  color: var(--color-text-primary);
+}
+
+
+.label {
+  font-size: 9.5px;
+  font-weight: 500;
+  letter-spacing: var(--tracking-wider);
+  text-transform: uppercase;
+  color: var(--color-text-tertiary);
+}
+
+.sub {
+  font-size: 11px;
+  line-height: 1.5;
+  color: var(--color-text-secondary);
+}
+
+.eyebrow {
+  font-size: 10px;
+  letter-spacing: var(--tracking-wider);
+  text-transform: uppercase;
+  color: var(--color-text-secondary);
+}
+
+.pressed {
+  transform: scale(0.95);
+  opacity: 0.85;
+}
+
+/* ── New Trip ──────────────────────────────── */
+.form {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  padding: var(--space-5) var(--space-6) var(--space-8);
+  animation: fadeIn 0.3s ease;
+}
+
+.back {
+  font-size: 10px;
+  color: var(--color-text-tertiary);
+  margin-bottom: 6px;
+}
+
+.title {
+  margin: 2px 0 var(--space-4);
+  font-family: var(--font-display);
+  font-size: 30px;
+  line-height: 1.1;
+}
+
+/* Where the itinerary is dropped */
+.drop {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 58px;
+  margin-bottom: var(--space-4);
+  border: 1px dashed var(--color-border-medium);
+  border-radius: 12px;
+  background: var(--color-bg-secondary);
+  font-size: 11px;
+  color: var(--color-text-tertiary);
+}
+
+.dropFull {
+  border-style: solid;
+  border-color: var(--color-border-light);
+}
+
+.file {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: calc(100% - 20px);
+  overflow: hidden;
+}
+
+.fileIn {
+  animation: dropIn 0.4s cubic-bezier(0.34, 1.4, 0.64, 1);
+}
+
+@keyframes dropIn {
+  from { opacity: 0; transform: translateY(-16px) scale(0.96); }
+  to { opacity: 1; transform: none; }
+}
+
+.pdfIcon {
+  flex-shrink: 0;
+  width: 30px;
+  height: 36px;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding-bottom: 4px;
+  box-sizing: border-box;
+  background: var(--color-bg-primary);
+  border: 0.5px solid var(--color-border-medium);
+  font-size: 7.5px;
+  font-weight: 500;
+  letter-spacing: 0.06em;
+}
+
+.fileText {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.fileName {
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.fileMeta {
+  font-size: 10.5px;
+  color: var(--color-text-secondary);
+}
+
+.scan {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 40px;
+  background: var(--color-text-primary);
+  opacity: 0.06;
+  animation: sweep 1s ease-in-out infinite;
+}
+
+@keyframes sweep {
+  from { left: -40px; }
+  to { left: 100%; }
+}
+
+.field {
+  margin-bottom: var(--space-3);
+}
+
+.field .label {
+  margin-bottom: 5px;
+}
+
+.two {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-3);
+}
+
+.input {
+  display: block;
+  padding: 7px 10px;
+  border: 0.5px solid var(--color-border-medium);
+  background: var(--color-bg-primary);
+  font-size: 12px;
+  color: var(--color-text-tertiary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  transition: color 0.25s, background 0.25s;
+}
+
+/* A field just filled in from the itinerary */
+.filled {
+  color: var(--color-text-primary);
+  animation: filled 0.6s ease;
+}
+
+@keyframes filled {
+  from { background: var(--color-bg-tertiary); }
+  to { background: var(--color-bg-primary); }
+}
+
+.textarea {
+  white-space: normal;
+  line-height: 1.45;
+  min-height: 34px;
+}
+
+.pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.pill,
+.pillOn {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 10px;
+  border-radius: var(--radius-pill);
+  border: 0.5px solid var(--color-border-light);
+  background: var(--color-bg-tertiary);
+  font-size: 10.5px;
+  color: var(--color-text-secondary);
+  transition: background 0.25s, color 0.25s;
+}
+
+.pillOn {
+  background: var(--color-text-primary);
+  border-color: var(--color-text-primary);
+  color: var(--color-text-inverse);
+}
+
+.bagCards {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.bagCard {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 10px;
+  border: 0.5px solid var(--color-border-medium);
+  font-size: 11.5px;
+  transition: transform 0.12s, border-color 0.2s;
+}
+
+.bagCard small {
+  font-size: 9.5px;
+  color: var(--color-text-tertiary);
+}
+
+.bagCardOn {
+  border-color: var(--color-text-primary);
+  box-shadow: inset 0 0 0 0.5px var(--color-text-primary);
+}
+
+.bagRow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 8px;
+  padding: 8px 10px;
+  background: var(--color-bg-secondary);
+  font-size: 11px;
+  animation: fadeIn 0.3s ease;
+}
+
+.bagName {
+  font-weight: 500;
+  flex: 1;
+}
+
+.mini b,
+.eq {
+  font-weight: 500;
+}
+
+.mini {
+  color: var(--color-text-secondary);
+}
+
+.reservedAdd {
+  display: grid;
+  grid-template-columns: 1fr 52px auto;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.kgInput {
+  text-align: center;
+}
+
+.btnSmall {
+  display: inline-flex;
+  align-items: center;
+  padding: 0 12px;
+  border: 0.5px solid var(--color-text-primary);
+  font-size: 10px;
+  letter-spacing: var(--tracking-wide);
+  text-transform: uppercase;
+  transition: transform 0.12s;
+}
+
+.reservedRow {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 6px;
+  padding: 8px 10px;
+  background: var(--color-bg-secondary);
+  font-size: 11.5px;
+  animation: fadeIn 0.3s ease;
+}
+
+.total {
+  margin-bottom: var(--space-4);
+  padding: 12px 14px;
+  border: 0.5px solid var(--color-border-light);
+  border-radius: 8px;
+  animation: fadeIn 0.4s ease;
+}
+
+.totalNum {
+  margin: 2px 0 4px;
+  font-family: var(--font-display);
+  font-size: 34px;
+  line-height: 1;
+}
+
+.totalLine {
+  font-size: 11px;
+  line-height: 1.6;
+  color: var(--color-text-secondary);
+}
+
+.totalLine b {
+  font-weight: 500;
+  color: var(--color-text-primary);
+}
+
+.inspoDrop {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 56px;
+  margin-top: 6px;
+  border: 1px dashed var(--color-border-medium);
+  border-radius: 12px;
+  background: var(--color-bg-secondary);
+  font-size: 11px;
+  color: var(--color-text-tertiary);
+}
+
+.thumbs {
+  display: flex;
+  gap: 8px;
+  margin-top: 8px;
+  min-height: 64px;
+}
+
+.thumb {
+  position: relative;
+  width: 64px;
+  height: 64px;
+  border-radius: 4px;
+  overflow: hidden;
+  background: var(--color-bg-tertiary);
+  animation: dropIn 0.35s ease;
+}
+
+.thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center top;
+}
+
+.uploading {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(247, 245, 242, 0.7);
+}
+
+.spinner {
+  width: 18px;
+  height: 18px;
+  border: 1px solid var(--color-border-medium);
+  border-top-color: var(--color-text-primary);
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+}
+
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+
+.planBtn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 40px;
+  margin-top: var(--space-4);
+  background: var(--color-text-primary);
+  color: var(--color-text-inverse);
+  font-size: 10.5px;
+  letter-spacing: var(--tracking-wider);
+  text-transform: uppercase;
+  transition: transform 0.12s, opacity 0.12s;
+}
+
+/* ── The stylist at work ───────────────────── */
+.loading {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: var(--space-6);
+  text-align: center;
+  animation: fadeIn 0.3s ease;
+}
+
+.loadingLine {
+  margin: 4px 0 6px;
+  font-family: var(--font-display);
+  font-size: 30px;
+  line-height: 1.15;
+  animation: fadeIn 0.4s ease;
+}
+
+.loadingBar {
+  position: relative;
+  width: 160px;
+  height: 1px;
+  background: var(--color-border-light);
+  overflow: hidden;
+}
+
+.loadingBar span {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 40%;
+  background: var(--color-text-primary);
+  animation: slide 1.4s ease-in-out infinite;
+}
+
+@keyframes slide {
+  from { left: -40%; }
+  to { left: 100%; }
+}
+
+/* ── Review ─────────────────────────────────── */
+.review {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  animation: fadeIn 0.35s ease;
+}
+
+.reviewHead {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 16px;
+  border-bottom: 0.5px solid var(--color-border-light);
+  font-size: 10px;
+  font-weight: 500;
+  letter-spacing: var(--tracking-wider);
+  text-transform: uppercase;
+}
+
+.tag {
+  padding: 2px 7px;
+  border: 0.5px solid var(--color-border-medium);
+  color: var(--color-text-secondary);
+}
+
+.bagCount {
+  margin-left: auto;
+  color: var(--color-text-tertiary);
+  transition: color 0.3s;
+}
+
+.bagCountOn {
+  color: var(--color-text-primary);
+}
+
+.split {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+}
+
+.lookCol {
+  position: relative;
+  background: var(--color-bg-secondary);
+  overflow: hidden;
+}
+
+.look {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center top;
+  animation: fadeIn 0.4s ease;
+}
+
+/* The restyled look slides up into place */
+.lookNew {
+  animation: slideUp 0.55s cubic-bezier(0.2, 0.8, 0.3, 1);
+}
+
+@keyframes slideUp {
+  from { transform: translateY(40px); opacity: 0; }
+  to { transform: none; opacity: 1; }
+}
+
+.restyle {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 16px;
+  background: rgba(247, 245, 242, 0.94);
+  text-align: center;
+  animation: fadeIn 0.3s ease;
+}
+
+.keptStack {
+  display: flex;
+}
+
+.keptStack span {
+  width: 44px;
+  height: 44px;
+  margin-left: -8px;
+  border: 0.5px solid var(--color-border-light);
+  background: var(--color-bg-primary);
+}
+
+.keptStack img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  padding: 3px;
+  box-sizing: border-box;
+}
+
+.loadingLineSmall {
+  font-family: var(--font-display);
+  font-style: italic;
+  font-size: 15px;
+  color: var(--color-text-secondary);
+  animation: fadeIn 0.3s ease;
+}
+
+.itemsCol {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px 14px;
+  overflow: hidden;
+}
+
+.itemRow {
+  display: flex;
+  gap: 10px;
+  padding: 6px 0;
+  border-bottom: 0.5px solid var(--color-border-light);
+  animation: fadeIn 0.35s ease;
+}
+
+.itemNew {
+  background: var(--color-bg-secondary);
+  margin: 0 -6px;
+  padding: 6px;
+}
+
+.itemThumb {
+  width: 40px;
+  height: 40px;
+  flex-shrink: 0;
+  background: var(--color-bg-secondary);
+}
+
+.itemThumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  padding: 3px;
+  box-sizing: border-box;
+}
+
+.itemText {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.itemName {
+  font-size: 11.5px;
+  font-weight: 500;
+}
+
+.itemName em {
+  margin-left: 6px;
+  font-style: normal;
+  font-size: 8.5px;
+  font-weight: 500;
+  letter-spacing: var(--tracking-wider);
+  text-transform: uppercase;
+  color: var(--color-text-secondary);
+}
+
+.itemMeta {
+  font-size: 9.5px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--color-text-tertiary);
+}
+
+.why {
+  margin-top: 2px;
+  font-family: var(--font-display);
+  font-style: italic;
+  font-size: 13px;
+  line-height: 1.25;
+  color: var(--color-text-secondary);
+}
+
+.weight {
+  margin-top: auto;
+  padding-top: 10px;
+}
+
+.meter {
+  display: block;
+  height: 2px;
+  margin: 5px 0;
+  background: var(--color-border-light);
+}
+
+.meter span {
+  display: block;
+  height: 100%;
+  background: var(--color-text-primary);
+  transition: width 0.5s ease, background 0.3s;
+}
+
+.meter .over {
+  background: #C0392B;
+}
+
+.weightLine {
+  font-size: 10.5px;
+  color: var(--color-text-secondary);
+}
+
+.footer {
+  flex-shrink: 0;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  height: 48px;
+}
+
+.passBtn,
+.addBtn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 10.5px;
+  font-weight: 500;
+  letter-spacing: var(--tracking-wider);
+  text-transform: uppercase;
+  transition: transform 0.12s, opacity 0.12s;
+}
+
+.passBtn {
+  border: 0.5px solid var(--color-text-primary);
+  background: var(--color-bg-primary);
+}
+
+.addBtn {
+  background: var(--color-text-primary);
+  color: var(--color-text-inverse);
+}
+
+/* "Not feeling this one?" */
+.sheet {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  padding: 16px 18px 10px;
+  background: var(--color-bg-primary);
+  border-top: 0.5px solid var(--color-border-medium);
+  animation: sheetUp 0.35s cubic-bezier(0.2, 0.8, 0.3, 1);
+}
+
+@keyframes sheetUp {
+  from { transform: translateY(100%); }
+  to { transform: none; }
+}
+
+.sheetTitle {
+  margin-bottom: 6px;
+  font-family: var(--font-display);
+  font-size: 22px;
+}
+
+.sheetRow {
+  padding: 10px 0;
+  border-top: 0.5px solid var(--color-border-light);
+  font-size: 12px;
+  transition: background 0.12s;
+}
+
+.pressedRow {
+  background: var(--color-bg-tertiary);
+}
+
+.muted {
+  color: var(--color-text-tertiary);
+}
+
+/* "Which pieces are you keeping?" */
+.modalWrap {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: rgba(26, 26, 24, 0.35);
+  animation: fadeIn 0.25s ease;
+}
+
+.modal {
+  width: 100%;
+  max-width: 380px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 18px;
+  background: var(--color-bg-primary);
+}
+
+.modalTitle {
+  font-family: var(--font-display);
+  font-size: 22px;
+}
+
+.keepGrid {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 6px;
+  margin: 8px 0 10px;
+}
+
+.keepCard {
+  position: relative;
+  aspect-ratio: 1;
+  border: 0.5px solid var(--color-border-light);
+  background: var(--color-bg-secondary);
+  transition: border-color 0.2s;
+}
+
+.keepCard img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  padding: 4px;
+  box-sizing: border-box;
+}
+
+.keepOn {
+  border-color: var(--color-text-primary);
+  box-shadow: inset 0 0 0 0.5px var(--color-text-primary);
+}
+
+.check {
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  width: 16px;
+  height: 16px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: var(--color-text-primary);
+  color: var(--color-text-inverse);
+  font-size: 9px;
+  animation: pop 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+@keyframes pop {
+  from { transform: scale(0); }
+  to { transform: scale(1); }
+}
+
+.modalBtn {
+  height: 40px;
+}
+
+/* ── Packed ─────────────────────────────────── */
+.done {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: var(--space-8);
+  text-align: center;
+  animation: fadeIn 0.35s ease;
+}
+
+.doneTitle {
+  font-family: var(--font-display);
+  font-size: 40px;
+  line-height: 1.05;
+}
+
+.doneNote {
+  max-width: 360px;
+  font-family: var(--font-display);
+  font-style: italic;
+  font-size: 16px;
+  line-height: 1.35;
+  color: var(--color-text-secondary);
+}
+
+.doneBtns {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  width: 100%;
+  max-width: 320px;
+  height: 40px;
+  margin-top: 8px;
+}
+
+/* ── Packing mode ───────────────────────────── */
+.pack {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: var(--space-5) var(--space-6);
+  animation: fadeIn 0.35s ease;
+}
+
+.packTop {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.packCount {
+  margin-top: 2px;
+  font-family: var(--font-display);
+  font-size: 40px;
+  line-height: 1;
+}
+
+.packCount small {
+  font-family: var(--font-body);
+  font-size: 12px;
+  color: var(--color-text-secondary);
+}
+
+.weightPanel {
+  width: 200px;
+  flex-shrink: 0;
+  padding: 10px 12px;
+  border: 0.5px solid var(--color-border-light);
+  border-radius: 8px;
+}
+
+.bigKg {
+  font-family: var(--font-display);
+  font-size: 30px;
+  line-height: 1.05;
+}
+
+.breakRow {
+  display: flex;
+  justify-content: space-between;
+  font-size: 10.5px;
+  line-height: 1.6;
+  color: var(--color-text-secondary);
+}
+
+.checklist {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.checklist > * {
+  flex-shrink: 0;
+}
+
+.checkRow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 4px 0;
+  border-bottom: 0.5px solid var(--color-border-light);
+  font-size: 11.5px;
+}
+
+.box,
+.boxEmpty {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 0.5px solid var(--color-border-dark);
+  font-size: 9px;
+  transition: background 0.2s, color 0.2s;
+}
+
+.boxEmpty {
+  border-color: transparent;
+}
+
+.checkThumb {
+  width: 30px;
+  height: 30px;
+  flex-shrink: 0;
+  background: var(--color-bg-secondary);
+  transition: opacity 0.3s;
+}
+
+.checkThumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  padding: 2px;
+  box-sizing: border-box;
+}
+
+.checkName {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.checkName small {
+  font-size: 9.5px;
+  color: var(--color-text-tertiary);
+}
+
+.checkKg {
+  font-size: 10.5px;
+  color: var(--color-text-secondary);
+}
+
+.checked .box {
+  background: var(--color-text-primary);
+  color: var(--color-text-inverse);
+  border-color: var(--color-text-primary);
+}
+
+.checked .checkName {
+  text-decoration: line-through;
+  color: var(--color-text-tertiary);
+}
+
+.checked .checkThumb {
+  opacity: 0.45;
+}
+
+.reservedItem {
+  color: var(--color-text-secondary);
+}
+
+.trip {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: var(--space-5) var(--space-6);
+  animation: fadeIn 0.45s ease;
+}
+
+.tripTop {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.tripCity {
+  font-family: var(--font-display);
+  font-size: 30px;
+  line-height: 1;
+}
+
+.tripChips,
+.tripChipsRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.tripChips span,
+.tripChipsRow span {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 10px;
+  border: 0.5px solid var(--color-border-medium);
+  font-size: 10.5px;
+}
+
+.tripSteps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.tripSteps span {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 10px;
+  background: var(--color-bg-secondary);
+  font-size: 10.5px;
+}
+
+.tripDays {
+  flex: 0 0 auto;
+  display: grid;
+  /* Each day is as wide as its photo, side by side, so they read as a pair */
+  grid-template-columns: repeat(2, auto);
+  justify-content: start;
+  column-gap: 24px;
+}
+
+.tripDay {
+  /* The photo's own width, so the text below lines up with it */
+  width: 128px;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.tripLook {
+  flex-shrink: 0;
+  height: 160px;
+  aspect-ratio: 4 / 5;
+  margin-bottom: 6px;
+  background: var(--color-bg-secondary);
+  overflow: hidden;
+}
+
+.tripLook img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  /* The looks are made at 4:5, so the frame shows each one whole */
+  object-fit: cover;
+}
+
+.tripDayName {
+  font-size: 11.5px;
+  font-weight: 500;
+}
+
+.tripWeather {
+  font-size: 9.5px;
+  letter-spacing: var(--tracking-wide);
+  text-transform: uppercase;
+  color: var(--color-text-tertiary);
+}
+
+.tripWhy {
+  margin-top: 2px;
+  font-family: var(--font-display);
+  font-style: italic;
+  font-size: 12.5px;
+  line-height: 1.25;
+  color: var(--color-text-secondary);
+}
+
+.tripBag {
+  margin-top: auto;
+  display: grid;
+  grid-template-columns: 70px 1fr;
+  align-items: center;
+  gap: 10px;
+  padding-top: 8px;
+  border-top: 0.5px solid var(--color-border-light);
+  font-size: 12px;
+}
+
+.tripBag .meter {
+  height: 4px;
+  margin: 0;
+}
+
+.tripWeight {
+  font-family: var(--font-display);
+  font-size: 15px;
+  color: var(--color-text-secondary);
+}
+
+.tripWeight em {
+  font-style: italic;
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+/* Narrow (phones): taller stage, the look above the pieces, a lighter packing view */
+@container (max-width: 480px) {
+  .form {
+    padding: var(--space-4);
+  }
+
+  .bagCards {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .bagCards span:last-child {
+    display: none;
+  }
+
+  /* Phones: like Style your day, the look fills the width and the screen scrolls
+     down to the pieces; PASS and ADD TO BAG stay put below */
+  .split {
+    display: block;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .lookCol {
+    aspect-ratio: 4 / 5;
+  }
+
+  .itemsCol {
+    overflow: visible;
+    padding-bottom: 16px;
+  }
+
+  .why {
+    font-size: 12px;
+  }
+
+  .tripDays {
+    flex: 0 0 auto;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+  }
+
+  .tripDay {
+    width: auto;
+  }
+
+  .tripLook {
+    width: 100%;
+    height: auto;
+  }
+
+  .itemRow {
+    padding: 4px 0;
+  }
+
+  .itemThumb {
+    width: 34px;
+    height: 34px;
+  }
+
+  .packTop {
+    flex-direction: column;
+  }
+
+  .weightPanel {
+    width: auto;
+  }
+
+  .pack {
+    padding: var(--space-4);
+  }
+
+  .trip {
+    justify-content: center;
+    padding: var(--space-4);
+  }
+
+  /* The phone's screen is short: the ticks and the extra packing chips step aside */
+  .tripSteps {
+    display: none;
+  }
+
+  .tripChipsRow span:nth-child(n + 2) {
+    display: none;
+  }
+
+  .breakRow {
+    display: none;
+  }
+
+  .tripTop {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .form, .fileIn, .scan, .filled, .bagRow, .reservedRow, .total, .thumb, .spinner,
+  .loading, .loadingLine, .loadingBar span, .review, .look, .lookNew, .restyle,
+  .itemRow, .sheet, .modalWrap, .check, .done, .pack, .trip, .loadingLineSmall {
+    animation: none;
+  }
+}

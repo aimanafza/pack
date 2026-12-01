@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useState } from 'react'
-import { useParams, Link } from 'react-router-dom'
+import { useParams } from 'react-router-dom'
 import { useTrips } from '../hooks/useTrips.js'
 import useStore from '../store/index.js'
 import api from '../utils/api.js'
 import { formatWeight, useWeightUnit } from '../utils/weight.js'
 import styles from './PackingPage.module.css'
 import BackLink from '../components/ui/BackLink.jsx'
+import ForwardLink from '../components/ui/ForwardLink.jsx'
 
 const itemKey = (item) => item.wardrobe_item_id || item.name
 const gramsOf = (item) => Math.round((item.estimated_weight_kg || 0) * 1000)
@@ -189,7 +190,7 @@ export default function PackingPage() {
         {loadError ? (
           <>
             <p className={styles.emptyText}>We couldn&apos;t find this trip.</p>
-            <Link to="/trips" className={styles.emptyLink}>Back to your trips →</Link>
+            <BackLink to="/plan">Plan</BackLink>
           </>
         ) : (
           <p className={styles.loadingText}>Opening your packing list...</p>
@@ -220,9 +221,7 @@ export default function PackingPage() {
       {total === 0 ? (
         <div className={styles.empty}>
           <p className={styles.emptyText}>No approved outfits yet.</p>
-          <Link to={`/trips/${id}/review`} className={styles.emptyLink}>
-            Review outfits →
-          </Link>
+          <ForwardLink to={`/trips/${id}/review`}>Review outfits</ForwardLink>
         </div>
       ) : (
         <div className={styles.layout}>

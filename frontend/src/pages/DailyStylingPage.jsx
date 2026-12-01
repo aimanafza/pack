@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useNavigate, Link } from 'react-router-dom'
+import { useNavigate } from 'react-router-dom'
 import { motion, AnimatePresence } from 'framer-motion'
 import useStore from '../store/index.js'
 import { useDailyStyling } from '../hooks/useDailyStyling'
@@ -7,6 +7,7 @@ import ContextCard from '../components/daily/ContextCard'
 import DailyOutfitSwipe from '../components/daily/DailyOutfitSwipe'
 import OutfitCollage from '../components/daily/OutfitCollage'
 import styles from './DailyStylingPage.module.css'
+import ForwardLink from '../components/ui/ForwardLink.jsx'
 
 function formatTodayFull() {
   return new Date().toLocaleDateString('en-US', {
@@ -157,9 +158,7 @@ export default function DailyStylingPage() {
                 Your look for {formatTodayFull()} is saved.
               </p>
               <div className={styles.confirmedActions}>
-                <Link to="/wardrobe" className={styles.wardrobeLink}>
-                  View your wardrobe →
-                </Link>
+                <ForwardLink to="/wardrobe" className={styles.wardrobeLink}>View your wardrobe</ForwardLink>
                 <button
                   type="button"
                   className={styles.dashBtn}

@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router-dom'
 import styles from './TripDetail.module.css'
 import ConfirmModal from '../ui/ConfirmModal.jsx'
 import LookbookSection from '../LookbookSection.jsx'
+import ForwardLink from '../ui/ForwardLink.jsx'
 
 const OCCASIONS = [
   'Sightseeing', 'Business meetings', 'Casual days', 'Dinners out',
@@ -73,7 +74,6 @@ function VibeCard({ vibe }) {
 function VibeSection({ trip }) {
   const hasImages = trip.inspiration_images?.length > 0
   const hasVibe = !!trip.vibe_analysis
-  const navigate = useNavigate()
 
   return (
     <div className={styles.vibeSection}>
@@ -97,13 +97,7 @@ function VibeSection({ trip }) {
       ) : hasImages ? (
         <p className={styles.analyzingText}>Analyzing your vibe...</p>
       ) : (
-        <button
-          className={styles.addInspLink}
-          onClick={() => navigate(`/trips/new`)}
-          type="button"
-        >
-          Add inspiration →
-        </button>
+        <ForwardLink to="/trips/new" className={styles.addInspLink}>Add inspiration</ForwardLink>
       )}
     </div>
   )

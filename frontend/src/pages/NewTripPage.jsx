@@ -285,7 +285,7 @@ export default function NewTripPage() {
   return (
     <div className={styles.page}>
       <div className={styles.header}>
-        <BackLink to="/trips" className={styles.back}>Trips</BackLink>
+        <BackLink to="/plan" className={styles.back}>Plan</BackLink>
         <p className={styles.pageLabel}>New Trip</p>
         <h1 className={styles.headline}>Where are you going?</h1>
       </div>

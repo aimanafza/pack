@@ -25,11 +25,11 @@ function IconWardrobe() {
   )
 }
 
-function IconTrips() {
+function IconShop() {
   return (
     <svg className={styles.navIcon} viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5">
-      <path d="M8 1.5A4.5 4.5 0 0 1 12.5 6c0 3-4.5 8.5-4.5 8.5S3.5 9 3.5 6A4.5 4.5 0 0 1 8 1.5Z" strokeLinejoin="round" />
-      <circle cx="8" cy="6" r="1.5" fill="currentColor" stroke="none" />
+      <path d="M3 5h10l-.8 9H3.8L3 5Z" strokeLinejoin="round" />
+      <path d="M5.5 5V4a2.5 2.5 0 0 1 5 0v1" strokeLinecap="round" />
     </svg>
   )
 }
@@ -43,7 +43,7 @@ function IconProfile() {
   )
 }
 
-function IconToday() {
+function IconPlan() {
   return (
     <svg className={styles.navIcon} viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5">
       <rect x="2" y="3" width="12" height="11" rx="1.5" />
@@ -69,8 +69,8 @@ export default function Sidebar() {
   const navItems = [
     { to: '/dashboard', label: 'Dashboard', Icon: IconDashboard },
     { to: '/wardrobe', label: 'Wardrobe', Icon: IconWardrobe },
-    { to: '/daily', label: 'Daily', Icon: IconToday },
-    { to: '/trips', label: 'Trips', Icon: IconTrips },
+    { to: '/plan', label: 'Plan', Icon: IconPlan },
+    { to: '/shop', label: 'Shop', Icon: IconShop },
     { to: '/profile', label: 'Profile', Icon: IconProfile },
   ]
 

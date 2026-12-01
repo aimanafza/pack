@@ -18,7 +18,9 @@ rm -f "$OUT"
 # Only what Chrome runs: no build helpers, icon sources or this script
 zip -q -X "$OUT" manifest.json config.js background.js content.js \
   sidepanel.html sidepanel.css sidepanel.js \
-  icons/icon16.png icons/icon48.png icons/icon128.png
+  icons/icon16.png icons/icon32.png icons/icon48.png icons/icon128.png \
+  icons/icon16-cream.png icons/icon32-cream.png icons/icon48-cream.png icons/icon128-cream.png \
+  icons/mark-ink.png icons/mark-cream.png
 
 echo "Packaged $OUT ($(du -h "$OUT" | cut -f1 | tr -d ' '))"
 unzip -l "$OUT" | tail -n +4 | sed '$d' | sed '$d' | awk '{print "  " $4}'

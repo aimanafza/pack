@@ -318,9 +318,9 @@ function QuickRegenerate({ avatar, onBack }) {
                 <p className={styles.extraPhotosSubtext}>Optional. Close-up face shots work best.</p>
                 <p className={styles.photoTips}>
                   Tips for better results:<br />
-                  → Close-up face shot, looking directly at camera<br />
-                  → No sunglasses, good even lighting<br />
-                  → Multiple angles help — front, slight side
+                  Close-up face shot, looking directly at camera<br />
+                  No sunglasses, good even lighting<br />
+                  Multiple angles help: front, slight side
                 </p>
                 <div className={styles.uploadZonesRow}>
                   {[0, 1, 2].map((i) => (
@@ -343,7 +343,7 @@ function QuickRegenerate({ avatar, onBack }) {
               {error && <p className={styles.errorMsg}>{error}</p>}
               <div className={styles.btnRow}>
                 <button className={styles.btnPrimary} onClick={handleGenerate} type="button" disabled={uploadingExtras}>
-                  {uploadingExtras ? 'Uploading...' : 'Regenerate →'}
+                  {uploadingExtras ? 'Uploading...' : 'Regenerate'}
                 </button>
                 <button className={styles.cancelLink} onClick={onBack} type="button">Cancel</button>
               </div>
@@ -609,7 +609,7 @@ function EditDetails({ avatar, onBack }) {
           {error && <p className={styles.errorMsg}>{error}</p>}
           <div className={styles.btnRow}>
             <button className={styles.btnPrimary} onClick={handleGenerate} type="button" disabled={!vibe}>
-              Regenerate with changes →
+              Regenerate with changes
             </button>
             <button className={styles.cancelLink} onClick={onBack} type="button">Cancel</button>
           </div>
@@ -701,7 +701,7 @@ function StepUpload({ onNext }) {
       {error && <p className={styles.errorMsg}>{error}</p>}
 
       <button className={styles.btnPrimary} onClick={handleAnalyse} type="button" disabled={!photos.front || loading}>
-        {loading ? 'Analysing...' : 'Analyse my photos →'}
+        {loading ? 'Analysing...' : 'Analyse my photos'}
       </button>
     </div>
   )
@@ -796,7 +796,7 @@ function StepConfirm({ analysis, onNext }) {
         ))}
       </div>
       <button className={styles.btnPrimary} onClick={handleContinue} type="button" disabled={!allConfirmed}>
-        Continue →
+        Continue
       </button>
     </div>
   )
@@ -834,7 +834,7 @@ function StepFitProfile({ onNext }) {
           </div>
         ))}
       </div>
-      <button className={styles.btnPrimary} onClick={() => onNext(fit)} type="button">Continue →</button>
+      <button className={styles.btnPrimary} onClick={() => onNext(fit)} type="button">Continue</button>
     </div>
   )
 }
@@ -932,7 +932,7 @@ function StepPreferences({ analysis, onNext }) {
       </div>
 
       <button className={styles.btnPrimary} onClick={handleBuild} type="button" disabled={!vibe}>
-        Build my avatar →
+        Build my avatar
       </button>
     </div>
   )
@@ -1198,9 +1198,9 @@ function StepGenerate({ photoUrls, appearance, fitProfile, preferences }) {
               <p className={styles.extraPhotosSubtext}>Close-up face shots work best. Look directly at the camera, good lighting.</p>
               <p className={styles.photoTips}>
                 Tips for better results:<br />
-                → Close-up face shot, looking directly at camera<br />
-                → No sunglasses, good even lighting<br />
-                → Multiple angles help — front, slight side
+                Close-up face shot, looking directly at camera<br />
+                No sunglasses, good even lighting<br />
+                Multiple angles help: front, slight side
               </p>
               <div className={styles.uploadZonesRow}>
                 {[0, 1, 2].map((i) => (
@@ -1237,7 +1237,7 @@ function StepGenerate({ photoUrls, appearance, fitProfile, preferences }) {
             type="button"
             disabled={!canSubmitRegen || uploadingExtras}
           >
-            {uploadingExtras ? 'Uploading photos...' : 'Regenerate →'}
+            {uploadingExtras ? 'Uploading photos...' : 'Regenerate'}
           </button>
         </div>
       )}
@@ -1246,10 +1246,10 @@ function StepGenerate({ photoUrls, appearance, fitProfile, preferences }) {
       {!showSatisfaction && !regenMode && variations.length > 0 && (
         <div className={styles.regenPromptRow}>
           <button className={styles.btnGhost} onClick={() => { setRegenMode('feedback'); setFeedback('') }} type="button">
-            Make a change →
+            Make a change
           </button>
           <button className={styles.btnGhost} onClick={() => { setRegenMode('doesnt_look_like_me'); setFeedback('') }} type="button">
-            This doesn't look like me →
+            This doesn't look like me
           </button>
         </div>
       )}

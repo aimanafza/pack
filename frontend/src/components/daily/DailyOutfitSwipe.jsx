@@ -32,7 +32,7 @@ export default function DailyOutfitSwipe({
 
   const items = buildItems(outfit)
   const isLast = index === total - 1
-  const nextLabel = isLast ? 'Back to first' : 'Next option →'
+  const nextLabel = isLast ? 'Back to first' : 'Next option'
 
   return (
     <div className={styles.card}>

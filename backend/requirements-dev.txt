@@ -1,0 +1,2 @@
+# Tools for running the backend's tests; not needed in production
+pytest==8.3.4

@@ -16,6 +16,12 @@ class Settings(BaseSettings):
 
     FAL_API_KEY: str = ""
     OPENWEATHER_API_KEY: str = ""
+    # Secondhand stores near the member on Shop. The section stays hidden until this is set.
+    GOOGLE_PLACES_API_KEY: str = ""
+    # Where Shop's online picks come from: "sample" (local development only), "sovrn"
+    # (once approved), or empty for off
+    CATALOG_PROVIDER: str = ""
+    SOVRN_API_KEY: str = ""
 
     RESEND_API_KEY: str = ""
     FRONTEND_URL: str = "http://localhost:5173"

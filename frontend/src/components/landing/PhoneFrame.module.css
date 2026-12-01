@@ -1,0 +1,132 @@
+/* The iPhone the landing demos play on, and its foldable version for desktop */
+
+.phone {
+  width: 276px;
+  aspect-ratio: 276 / 590;
+  padding: 9px;
+  border-radius: 46px;
+  background: #1A1A18;
+  border: 0.5px solid #000;
+  box-sizing: border-box;
+  user-select: none;
+}
+
+.screen {
+  position: relative;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  border-radius: 37px;
+  overflow: hidden;
+  background: var(--color-bg-primary);
+  font-family: var(--font-body);
+  color: var(--color-text-primary);
+}
+
+/* Zero specificity, so each demo's classes can set their own margins */
+:where(.screen) p {
+  margin: 0;
+}
+
+.island {
+  position: absolute;
+  top: 9px;
+  left: 50%;
+  z-index: 20;
+  width: 74px;
+  height: 22px;
+  border-radius: 11px;
+  background: #000;
+  transform: translateX(-50%);
+}
+
+.statusBar {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 15;
+  height: 40px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  /* Wide enough apart that the icons clear the Dynamic Island */
+  padding: 2px 18px 0 26px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--color-text-primary);
+}
+
+.inFlow {
+  position: relative;
+  flex-shrink: 0;
+}
+
+.statusIcons {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.statusIcons svg {
+  fill: currentColor;
+}
+
+.homeBar {
+  position: absolute;
+  left: 50%;
+  bottom: 7px;
+  z-index: 16;
+  width: 92px;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--color-text-primary);
+  transform: translateX(-50%);
+}
+
+.homeBarLight {
+  background: #F7F5F2;
+}
+
+/* The app's bottom navigation; its bottom padding leaves room for the home bar */
+.nav {
+  flex-shrink: 0;
+  display: flex;
+  justify-content: space-around;
+  padding: 7px 6px 20px;
+  border-top: 0.5px solid var(--color-border-light);
+  background: var(--color-bg-primary);
+}
+
+.nav span {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  font-size: 8px;
+  color: var(--color-text-tertiary);
+}
+
+.nav .navOn {
+  color: var(--color-text-primary);
+}
+
+/* ── Desktop: a foldable iPhone opened flat, two screens wide ── */
+.wide {
+  width: 540px;
+  aspect-ratio: 540 / 560;
+  border-radius: 36px;
+}
+
+.wide .screen {
+  border-radius: 28px;
+}
+
+
+/* The front camera sits on the right-hand screen */
+.wide .island {
+  left: 75%;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+}

@@ -1,9 +1,9 @@
 import { useState, useEffect } from 'react'
-import { useNavigate } from 'react-router-dom'
 import { motion } from 'framer-motion'
 import api from '../../utils/api'
 import OutfitCollage from './OutfitCollage'
 import styles from './TodayCard.module.css'
+import ForwardLink from '../ui/ForwardLink.jsx'
 
 function formatToday() {
   return new Date().toLocaleDateString('en-US', {
@@ -14,7 +14,6 @@ function formatToday() {
 }
 
 export default function TodayCard({ todayLook, onStyleMe }) {
-  const navigate = useNavigate()
   const [weather, setWeather] = useState(null)
 
   useEffect(() => {
@@ -63,13 +62,7 @@ export default function TodayCard({ todayLook, onStyleMe }) {
           {outfit?.claude_note && (
             <p className={styles.claudeNote}>{outfit.claude_note}</p>
           )}
-          <button
-            type="button"
-            className={styles.changeLink}
-            onClick={() => navigate('/daily')}
-          >
-            Change look →
-          </button>
+          <ForwardLink to="/plan" className={styles.changeLink}>Change look</ForwardLink>
         </div>
       </motion.div>
     )
@@ -99,7 +92,7 @@ export default function TodayCard({ todayLook, onStyleMe }) {
           className={styles.ctaBtn}
           onClick={onStyleMe}
         >
-          {isGenerated ? 'Continue styling →' : 'Style me today →'}
+          {isGenerated ? 'Continue styling' : 'Style me today'}
         </button>
       </div>
     </motion.div>
