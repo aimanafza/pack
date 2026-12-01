@@ -8,15 +8,15 @@ import styles from './MonthInReview.module.css'
 // d = laptop box on the 7 x 4 calendar, m = phone box on the 3 x 8 sheet.
 // a = where the figure stands across its box.
 const LOOKS = [
-  { src: 'mei', label: 'new york, a day out',           d: { c: 4, r: 1, a: 'center' }, m: { c: 1, r: 1 } },
+  { src: 'ingrid', label: 'stockholm, coffee run',           d: { c: 4, r: 1, a: 'center' }, m: { c: 1, r: 1 } },
   { src: 'tunde', video: true, label: 'london, dinner', d: { c: 7, r: 1, a: 'center' },     m: { c: 3, r: 1 } },
   { src: 'paris_0', video: true, tall: true, label: 'paris, day one',
     d: { c: 5, r: 2, a: 'center' }, m: { c: 1, r: 4 } },
   { src: 'sofia', video: true, tall: true, label: 'copenhagen, lunch',
     d: { c: 1, r: 3, a: 'center' }, m: { c: 3, r: 6 } },
-  { src: 'kenji', label: 'lisbon, gallery day',         d: { c: 3, r: 3, a: 'center' },     m: { c: 2, r: 7 } },
-  { src: 'margaret', label: 'kyoto, a slow morning',    d: { c: 2, r: 4, a: 'flex-end' },   m: { c: 1, r: 6 } },
-  { src: 'layla', label: 'rome, old town',              d: { c: 4, r: 4, a: 'center' },     m: { c: 1, r: 8 } },
+  { src: 'aisha', label: 'lahore, eid lunch',         d: { c: 3, r: 3, a: 'center' },     m: { c: 2, r: 7 } },
+  { src: 'mira', label: 'los angeles, night out',    d: { c: 2, r: 4, a: 'flex-end' },   m: { c: 1, r: 6 } },
+  { src: 'hana', label: 'seoul, gallery day',              d: { c: 4, r: 4, a: 'center' },     m: { c: 1, r: 8 } },
   { src: 'amara', video: true, label: 'amalfi, by the water', d: { c: 7, r: 4, a: 'center' }, m: { c: 3, r: 8 } },
 ]
 

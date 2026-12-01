@@ -519,19 +519,7 @@
   margin: 0;
 }
 
-.emptyLink {
-  font-family: var(--font-body);
-  font-size: var(--text-sm);
-  color: var(--color-text-primary);
-  text-decoration: none;
-  border-bottom: 1px solid var(--color-border-medium);
-  padding-bottom: 1px;
-  transition: border-color 0.15s;
-}
 
-.emptyLink:hover {
-  border-color: var(--color-text-primary);
-}
 
 @media (max-width: 767px) {
   .header {

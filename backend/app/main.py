@@ -14,6 +14,7 @@ from app.api.routes.looks import router as looks_router
 from app.api.routes.uploads import router as uploads_router
 from app.api.routes.purchase_analysis import router as purchase_analysis_router
 from app.api.routes.drafts import router as drafts_router
+from app.api.routes.shop import router as shop_router
 
 
 @asynccontextmanager
@@ -63,3 +64,4 @@ app.include_router(weather_router, prefix="/api/v1/weather", tags=["weather"])
 app.include_router(looks_router, prefix="/api/v1/looks", tags=["looks"])
 app.include_router(uploads_router, prefix="/api/v1/uploads", tags=["uploads"])
 app.include_router(purchase_analysis_router, prefix="/api/v1/purchase-analysis", tags=["purchase-analysis"])
+app.include_router(shop_router, prefix="/api/v1/shop", tags=["shop"])

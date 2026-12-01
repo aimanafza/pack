@@ -141,7 +141,7 @@ export default function ShoppingHistoryPage() {
                   </div>
                   {/* Only this square opens the analysis */}
                   <Link
-                    to={`/profile/shopping/${id}`}
+                    to={`/shop/checks/${id}`}
                     className={styles.openSquare}
                     aria-label={`Open the analysis of ${analysis.product_name || 'this piece'}`}
                   >

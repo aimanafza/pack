@@ -3,6 +3,7 @@ import { useNavigate, useLocation } from 'react-router-dom'
 import { formatWeight, useWeightUnit } from '../utils/weight.js'
 import LookPhoto from './looks/LookPhoto.jsx'
 import styles from './LookbookSection.module.css'
+import Chevron from './ui/Chevron.jsx'
 
 /* ─── Item Drawer ─────────────────────────────────────────────────── */
 function ItemDrawer({ item, onClose }) {
@@ -60,7 +61,7 @@ function ItemDrawer({ item, onClose }) {
             onClick={() => navigate(`/wardrobe/${item.wardrobe_item_id}`)}
             type="button"
           >
-            View in Wardrobe →
+            View in Wardrobe
           </button>
         )}
       </div>
@@ -130,7 +131,7 @@ export default function LookbookSection({ trip, outfits }) {
             aria-label="Previous look"
             type="button"
           >
-            ←
+            <Chevron direction="left" />
           </button>
           <button
             className={styles.navBtn}
@@ -138,7 +139,7 @@ export default function LookbookSection({ trip, outfits }) {
             aria-label="Next look"
             type="button"
           >
-            →
+            <Chevron direction="right" />
           </button>
         </div>
       </div>

@@ -11,6 +11,7 @@ import WardrobeGateModal from '../components/trips/WardrobeGateModal.jsx'
 import TodayCard from '../components/daily/TodayCard.jsx'
 import api from '../utils/api.js'
 import styles from './DashboardPage.module.css'
+import ForwardLink from '../components/ui/ForwardLink.jsx'
 
 const CARPET_CACHE_KEY = 'pack_carpet_url'
 const CARPET_MAX_CHECKS = 18 // every 10s, so about 3 minutes
@@ -259,7 +260,7 @@ export default function DashboardPage() {
               {user?.extension_connected ? (
                 <button
                   className={styles.actionCard}
-                  onClick={() => navigate('/profile/shopping')}
+                  onClick={() => navigate('/shop')}
                   type="button"
                 >
                   <span className={styles.actionIcon}>
@@ -283,7 +284,7 @@ export default function DashboardPage() {
             </div>
             <button
               className={styles.continueBtn}
-              onClick={() => navigate('/trips')}
+              onClick={() => navigate('/plan')}
               type="button"
             >
               Continue
@@ -304,9 +305,7 @@ export default function DashboardPage() {
           >
             Add First Item
           </button>
-          <Link to="/onboarding" className={styles.tourLink}>
-            Or take the guided tour →
-          </Link>
+          <ForwardLink to="/onboarding" className={styles.tourLink}>Or take the guided tour</ForwardLink>
         </div>
       )}
 
@@ -326,7 +325,7 @@ export default function DashboardPage() {
             <p className={styles.sectionLabel}>TODAY</p>
             <TodayCard
               todayLook={todayLook}
-              onStyleMe={() => navigate('/daily')}
+              onStyleMe={() => navigate('/plan')}
             />
           </section>
 
@@ -344,15 +343,13 @@ export default function DashboardPage() {
             <div className={styles.sectionHeader}>
               <p className={styles.sectionLabel}>Your Wardrobe</p>
               {wardrobe.length > 0 && (
-                <Link to="/wardrobe" className={styles.viewAll}>
-                  View all {wardrobe.length} items →
-                </Link>
+                <ForwardLink to="/wardrobe" className={styles.viewAll}>View all {wardrobe.length} items</ForwardLink>
               )}
             </div>
             {wardrobe.length === 0 ? (
               <p className={styles.emptySnap}>
                 No items yet.{' '}
-                <Link to="/wardrobe" className={styles.emptyLink}>Add your first piece →</Link>
+                <ForwardLink to="/wardrobe" className={styles.emptyLink}>Add your first piece</ForwardLink>
               </p>
             ) : (
               <>

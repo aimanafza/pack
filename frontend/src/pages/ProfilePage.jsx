@@ -13,6 +13,8 @@ import styles from './ProfilePage.module.css'
 import PreferencesModal from '../components/profile/PreferencesModal.jsx'
 import WardrobeGateModal from '../components/trips/WardrobeGateModal.jsx'
 import LookHistoryCard from '../components/daily/LookHistoryCard.jsx'
+import ForwardLink from '../components/ui/ForwardLink.jsx'
+import Chevron from '../components/ui/Chevron.jsx'
 
 function IconArrowRight() {
   return (
@@ -258,9 +260,7 @@ export default function ProfilePage() {
 
         {/* Avatar builder prompt / update link */}
         {!user?.avatar?.base_url ? (
-          <Link to="/profile/build-avatar" className={styles.avatarBuilderLink}>
-            Build your avatar to unlock trip planning →
-          </Link>
+          <ForwardLink to="/profile/build-avatar" className={styles.avatarBuilderLink}>Build your avatar to unlock trip planning</ForwardLink>
         ) : (
           <Link to="/profile/build-avatar" className={styles.avatarUpdateLink}>
             Update avatar
@@ -299,14 +299,14 @@ export default function ProfilePage() {
         <div className={styles.sectionTop}>
           <p className={styles.sectionLabel}>UPCOMING TRIPS</p>
           <div className={styles.scrollControls}>
-            <Link to="/trips" className={styles.seeAll}>See all</Link>
+            <Link to="/plan" className={styles.seeAll}>See all</Link>
             <button
               className={styles.arrowBtn}
               onClick={() => scrollRef(tripsScrollRef, -1)}
               type="button"
               aria-label="Scroll left"
             >
-              ←
+              <Chevron direction="left" />
             </button>
             <button
               className={styles.arrowBtn}
@@ -314,7 +314,7 @@ export default function ProfilePage() {
               type="button"
               aria-label="Scroll right"
             >
-              →
+              <Chevron direction="right" />
             </button>
           </div>
         </div>
@@ -410,14 +410,12 @@ export default function ProfilePage() {
         {wardrobeItems < 3 ? (
           <p className={styles.emptyState}>
             Add at least 3 items to unlock your Style DNA.{' '}
-            <Link to="/wardrobe" className={styles.emptyLink}>Go to wardrobe →</Link>
+            <ForwardLink to="/wardrobe" className={styles.emptyLink}>Go to wardrobe</ForwardLink>
           </p>
         ) : dnaError && !styleDNA ? (
           <div className={styles.dnaCard}>
             <p className={styles.emptyState}>{dnaError}</p>
-            <button className={styles.reanalyzeLink} onClick={reanalyze} type="button">
-              Try again →
-            </button>
+            <ForwardLink onClick={reanalyze} className={styles.reanalyzeLink}>Try again</ForwardLink>
           </div>
         ) : styleDNA ? (
           <motion.div
@@ -470,9 +468,7 @@ export default function ProfilePage() {
         ) : (
           <div className={styles.dnaCard}>
             <p className={styles.emptyState}>Generate your Style DNA to see your palette, aesthetic, and a stylist's read on your wardrobe.</p>
-            <button className={styles.reanalyzeLink} onClick={reanalyze} type="button" disabled={dnaLoading}>
-              Generate →
-            </button>
+            <ForwardLink onClick={reanalyze} className={styles.reanalyzeLink} disabled={dnaLoading}>Generate</ForwardLink>
           </div>
         )}
       </section>
@@ -552,19 +548,6 @@ export default function ProfilePage() {
             </div>
           </>
         )}
-      </section>
-
-      {/* Shopping history link */}
-      <section className={styles.section}>
-        <div className={styles.sectionTop}>
-          <p className={styles.sectionLabel}>SHOPPING HISTORY</p>
-        </div>
-        <p className={styles.sectionSub}>
-          Analyses, purchase decisions, and items added from the PACK extension.
-        </p>
-        <Link to="/profile/shopping" className={styles.seeFullLink}>
-          View shopping history →
-        </Link>
       </section>
 
       {/* Weight unit */}

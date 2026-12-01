@@ -4,6 +4,7 @@ import { motion, AnimatePresence } from 'framer-motion'
 import useStore from '../store/index.js'
 import UploadModal from '../components/wardrobe/UploadModal.jsx'
 import styles from './OnboardingPage.module.css'
+import Chevron from '../components/ui/Chevron.jsx'
 
 // Positions relative to the mockup layout (sidebar 240px, header ~72px)
 const SPOTLIGHT = {
@@ -133,13 +134,13 @@ export default function OnboardingPage() {
       {/* Animated arrow for step 2 */}
       {step === 2 && (
         <div className={styles.arrowWrap}>
-          <span className={styles.arrowIcon}>↑</span>
+          <span className={styles.arrowIcon}><Chevron direction="up" size={20} /></span>
         </div>
       )}
 
       {/* Skip + step indicator — always on top */}
       <button className={styles.skipBtn} onClick={handleSkip} type="button">
-        Skip intro →
+        Skip intro
       </button>
 
       <div className={styles.stepIndicator}>

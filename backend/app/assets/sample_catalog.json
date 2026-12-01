@@ -1,0 +1,1493 @@
+[
+ {
+  "id": "sample-001",
+  "brand": "Sample Tailors",
+  "name": "Wool blazer, black",
+  "category": "outerwear",
+  "colours": [
+   "black"
+  ],
+  "fabric": "wool",
+  "price": 305.0,
+  "currency": "USD",
+  "url": "https://example.com/black-wool-blazer",
+  "image_url": "",
+  "country": "Japan",
+  "independent": true,
+  "tags": [
+   "blazer",
+   "black",
+   "wool"
+  ]
+ },
+ {
+  "id": "sample-002",
+  "brand": "Sample Atelier",
+  "name": "Wool blazer, charcoal",
+  "category": "outerwear",
+  "colours": [
+   "charcoal"
+  ],
+  "fabric": "wool",
+  "price": 350.0,
+  "currency": "USD",
+  "url": "https://example.com/charcoal-wool-blazer",
+  "image_url": "",
+  "country": "France",
+  "independent": true,
+  "tags": [
+   "blazer",
+   "charcoal",
+   "wool"
+  ]
+ },
+ {
+  "id": "sample-003",
+  "brand": "Sample Knit Co",
+  "name": "Linen blazer, ivory",
+  "category": "outerwear",
+  "colours": [
+   "ivory"
+  ],
+  "fabric": "linen",
+  "price": 365.0,
+  "currency": "USD",
+  "url": "https://example.com/ivory-linen-blazer",
+  "image_url": "",
+  "country": "Scotland",
+  "independent": true,
+  "tags": [
+   "blazer",
+   "ivory",
+   "linen"
+  ]
+ },
+ {
+  "id": "sample-004",
+  "brand": "Sample Atelier",
+  "name": "Wool blazer, camel",
+  "category": "outerwear",
+  "colours": [
+   "camel"
+  ],
+  "fabric": "wool",
+  "price": 190.0,
+  "currency": "USD",
+  "url": "https://example.com/camel-wool-blazer",
+  "image_url": "",
+  "country": "France",
+  "independent": true,
+  "tags": [
+   "blazer",
+   "camel",
+   "wool"
+  ]
+ },
+ {
+  "id": "sample-005",
+  "brand": "Sample Knit Co",
+  "name": "Cotton gabardine trench coat, beige",
+  "category": "outerwear",
+  "colours": [
+   "beige"
+  ],
+  "fabric": "cotton gabardine",
+  "price": 350.0,
+  "currency": "USD",
+  "url": "https://example.com/beige-cotton-gabardine-trench-coat",
+  "image_url": "",
+  "country": "Scotland",
+  "independent": true,
+  "tags": [
+   "trench coat",
+   "beige",
+   "cotton gabardine"
+  ]
+ },
+ {
+  "id": "sample-006",
+  "brand": "Sample Knit Co",
+  "name": "Cotton gabardine trench coat, camel",
+  "category": "outerwear",
+  "colours": [
+   "camel"
+  ],
+  "fabric": "cotton gabardine",
+  "price": 245.0,
+  "currency": "USD",
+  "url": "https://example.com/camel-cotton-gabardine-trench-coat",
+  "image_url": "",
+  "country": "Scotland",
+  "independent": true,
+  "tags": [
+   "trench coat",
+   "camel",
+   "cotton gabardine"
+  ]
+ },
+ {
+  "id": "sample-007",
+  "brand": "Sample Market",
+  "name": "Cotton gabardine trench coat, black",
+  "category": "outerwear",
+  "colours": [
+   "black"
+  ],
+  "fabric": "cotton gabardine",
+  "price": 400.0,
+  "currency": "USD",
+  "url": "https://example.com/black-cotton-gabardine-trench-coat",
+  "image_url": "",
+  "country": "UK",
+  "independent": false,
+  "tags": [
+   "trench coat",
+   "black",
+   "cotton gabardine"
+  ]
+ },
+ {
+  "id": "sample-008",
+  "brand": "Sample Knit Co",
+  "name": "Wool wool coat, camel",
+  "category": "outerwear",
+  "colours": [
+   "camel"
+  ],
+  "fabric": "wool",
+  "price": 460.0,
+  "currency": "USD",
+  "url": "https://example.com/camel-wool-wool-coat",
+  "image_url": "",
+  "country": "Scotland",
+  "independent": true,
+  "tags": [
+   "wool coat",
+   "camel",
+   "wool"
+  ]
+ },
+ {
+  "id": "sample-009",
+  "brand": "Sample Atelier",
+  "name": "Wool wool coat, grey",
+  "category": "outerwear",
+  "colours": [
+   "grey"
+  ],
+  "fabric": "wool",
+  "price": 275.0,
+  "currency": "USD",
+  "url": "https://example.com/grey-wool-wool-coat",
+  "image_url": "",
+  "country": "France",
+  "independent": true,
+  "tags": [
+   "wool coat",
+   "grey",
+   "wool"
+  ]
+ },
+ {
+  "id": "sample-010",
+  "brand": "Sample Leather House",
+  "name": "Wool wool coat, black",
+  "category": "outerwear",
+  "colours": [
+   "black"
+  ],
+  "fabric": "wool",
+  "price": 435.0,
+  "currency": "USD",
+  "url": "https://example.com/black-wool-wool-coat",
+  "image_url": "",
+  "country": "Italy",
+  "independent": true,
+  "tags": [
+   "wool coat",
+   "black",
+   "wool"
+  ]
+ },
+ {
+  "id": "sample-011",
+  "brand": "Sample Studio",
+  "name": "Suede short jacket, black",
+  "category": "outerwear",
+  "colours": [
+   "black"
+  ],
+  "fabric": "suede",
+  "price": 370.0,
+  "currency": "USD",
+  "url": "https://example.com/black-suede-short-jacket",
+  "image_url": "",
+  "country": "Denmark",
+  "independent": true,
+  "tags": [
+   "short jacket",
+   "black",
+   "suede"
+  ]
+ },
+ {
+  "id": "sample-012",
+  "brand": "Sample Studio",
+  "name": "Leather short jacket, brown",
+  "category": "outerwear",
+  "colours": [
+   "brown"
+  ],
+  "fabric": "leather",
+  "price": 420.0,
+  "currency": "USD",
+  "url": "https://example.com/brown-leather-short-jacket",
+  "image_url": "",
+  "country": "Denmark",
+  "independent": true,
+  "tags": [
+   "short jacket",
+   "brown",
+   "leather"
+  ]
+ },
+ {
+  "id": "sample-013",
+  "brand": "Sample Basics",
+  "name": "Leather short jacket, olive",
+  "category": "outerwear",
+  "colours": [
+   "olive"
+  ],
+  "fabric": "leather",
+  "price": 270.0,
+  "currency": "USD",
+  "url": "https://example.com/olive-leather-short-jacket",
+  "image_url": "",
+  "country": "USA",
+  "independent": false,
+  "tags": [
+   "short jacket",
+   "olive",
+   "leather"
+  ]
+ },
+ {
+  "id": "sample-014",
+  "brand": "Sample Leather House",
+  "name": "Cashmere crewneck knit, grey",
+  "category": "top",
+  "colours": [
+   "grey"
+  ],
+  "fabric": "cashmere",
+  "price": 120.0,
+  "currency": "USD",
+  "url": "https://example.com/grey-cashmere-crewneck-knit",
+  "image_url": "",
+  "country": "Italy",
+  "independent": true,
+  "tags": [
+   "crewneck knit",
+   "grey",
+   "cashmere"
+  ]
+ },
+ {
+  "id": "sample-015",
+  "brand": "Sample Knit Co",
+  "name": "Merino wool crewneck knit, camel",
+  "category": "top",
+  "colours": [
+   "camel"
+  ],
+  "fabric": "merino wool",
+  "price": 155.0,
+  "currency": "USD",
+  "url": "https://example.com/camel-merino-wool-crewneck-knit",
+  "image_url": "",
+  "country": "Scotland",
+  "independent": true,
+  "tags": [
+   "crewneck knit",
+   "camel",
+   "merino wool"
+  ]
+ },
+ {
+  "id": "sample-016",
+  "brand": "Sample Linen Works",
+  "name": "Cashmere crewneck knit, oatmeal",
+  "category": "top",
+  "colours": [
+   "oatmeal"
+  ],
+  "fabric": "cashmere",
+  "price": 190.0,
+  "currency": "USD",
+  "url": "https://example.com/oatmeal-cashmere-crewneck-knit",
+  "image_url": "",
+  "country": "Portugal",
+  "independent": true,
+  "tags": [
+   "crewneck knit",
+   "oatmeal",
+   "cashmere"
+  ]
+ },
+ {
+  "id": "sample-017",
+  "brand": "Sample Linen Works",
+  "name": "Cashmere crewneck knit, cream",
+  "category": "top",
+  "colours": [
+   "cream"
+  ],
+  "fabric": "cashmere",
+  "price": 205.0,
+  "currency": "USD",
+  "url": "https://example.com/cream-cashmere-crewneck-knit",
+  "image_url": "",
+  "country": "Portugal",
+  "independent": true,
+  "tags": [
+   "crewneck knit",
+   "cream",
+   "cashmere"
+  ]
+ },
+ {
+  "id": "sample-018",
+  "brand": "Sample Basics",
+  "name": "Wool cardigan, camel",
+  "category": "top",
+  "colours": [
+   "camel"
+  ],
+  "fabric": "wool",
+  "price": 210.0,
+  "currency": "USD",
+  "url": "https://example.com/camel-wool-cardigan",
+  "image_url": "",
+  "country": "USA",
+  "independent": false,
+  "tags": [
+   "cardigan",
+   "camel",
+   "wool"
+  ]
+ },
+ {
+  "id": "sample-019",
+  "brand": "Sample Studio",
+  "name": "Wool cardigan, cream",
+  "category": "top",
+  "colours": [
+   "cream"
+  ],
+  "fabric": "wool",
+  "price": 95.0,
+  "currency": "USD",
+  "url": "https://example.com/cream-wool-cardigan",
+  "image_url": "",
+  "country": "Denmark",
+  "independent": true,
+  "tags": [
+   "cardigan",
+   "cream",
+   "wool"
+  ]
+ },
+ {
+  "id": "sample-020",
+  "brand": "Sample Basics",
+  "name": "Cotton cardigan, grey",
+  "category": "top",
+  "colours": [
+   "grey"
+  ],
+  "fabric": "cotton",
+  "price": 135.0,
+  "currency": "USD",
+  "url": "https://example.com/grey-cotton-cardigan",
+  "image_url": "",
+  "country": "USA",
+  "independent": false,
+  "tags": [
+   "cardigan",
+   "grey",
+   "cotton"
+  ]
+ },
+ {
+  "id": "sample-021",
+  "brand": "Sample Linen Works",
+  "name": "Silk silk shirt, ivory",
+  "category": "top",
+  "colours": [
+   "ivory"
+  ],
+  "fabric": "silk",
+  "price": 140.0,
+  "currency": "USD",
+  "url": "https://example.com/ivory-silk-silk-shirt",
+  "image_url": "",
+  "country": "Portugal",
+  "independent": true,
+  "tags": [
+   "silk shirt",
+   "ivory",
+   "silk"
+  ]
+ },
+ {
+  "id": "sample-022",
+  "brand": "Sample Knit Co",
+  "name": "Silk silk shirt, black",
+  "category": "top",
+  "colours": [
+   "black"
+  ],
+  "fabric": "silk",
+  "price": 170.0,
+  "currency": "USD",
+  "url": "https://example.com/black-silk-silk-shirt",
+  "image_url": "",
+  "country": "Scotland",
+  "independent": true,
+  "tags": [
+   "silk shirt",
+   "black",
+   "silk"
+  ]
+ },
+ {
+  "id": "sample-023",
+  "brand": "Sample Tailors",
+  "name": "Silk silk shirt, champagne",
+  "category": "top",
+  "colours": [
+   "champagne"
+  ],
+  "fabric": "silk",
+  "price": 275.0,
+  "currency": "USD",
+  "url": "https://example.com/champagne-silk-silk-shirt",
+  "image_url": "",
+  "country": "Japan",
+  "independent": true,
+  "tags": [
+   "silk shirt",
+   "champagne",
+   "silk"
+  ]
+ },
+ {
+  "id": "sample-024",
+  "brand": "Sample Market",
+  "name": "Cotton poplin shirt, white",
+  "category": "top",
+  "colours": [
+   "white"
+  ],
+  "fabric": "cotton",
+  "price": 70.0,
+  "currency": "USD",
+  "url": "https://example.com/white-cotton-poplin-shirt",
+  "image_url": "",
+  "country": "UK",
+  "independent": false,
+  "tags": [
+   "poplin shirt",
+   "white",
+   "cotton"
+  ]
+ },
+ {
+  "id": "sample-025",
+  "brand": "Sample Tailors",
+  "name": "Cotton poplin shirt, blue",
+  "category": "top",
+  "colours": [
+   "blue"
+  ],
+  "fabric": "cotton",
+  "price": 115.0,
+  "currency": "USD",
+  "url": "https://example.com/blue-cotton-poplin-shirt",
+  "image_url": "",
+  "country": "Japan",
+  "independent": true,
+  "tags": [
+   "poplin shirt",
+   "blue",
+   "cotton"
+  ]
+ },
+ {
+  "id": "sample-026",
+  "brand": "Sample Linen Works",
+  "name": "Cotton fitted tee, white",
+  "category": "top",
+  "colours": [
+   "white"
+  ],
+  "fabric": "cotton",
+  "price": 35.0,
+  "currency": "USD",
+  "url": "https://example.com/white-cotton-fitted-tee",
+  "image_url": "",
+  "country": "Portugal",
+  "independent": true,
+  "tags": [
+   "fitted tee",
+   "white",
+   "cotton"
+  ]
+ },
+ {
+  "id": "sample-027",
+  "brand": "Sample Knit Co",
+  "name": "Cotton fitted tee, black",
+  "category": "top",
+  "colours": [
+   "black"
+  ],
+  "fabric": "cotton",
+  "price": 65.0,
+  "currency": "USD",
+  "url": "https://example.com/black-cotton-fitted-tee",
+  "image_url": "",
+  "country": "Scotland",
+  "independent": true,
+  "tags": [
+   "fitted tee",
+   "black",
+   "cotton"
+  ]
+ },
+ {
+  "id": "sample-028",
+  "brand": "Sample Knit Co",
+  "name": "Cotton fitted tee, grey",
+  "category": "top",
+  "colours": [
+   "grey"
+  ],
+  "fabric": "cotton",
+  "price": 50.0,
+  "currency": "USD",
+  "url": "https://example.com/grey-cotton-fitted-tee",
+  "image_url": "",
+  "country": "Scotland",
+  "independent": true,
+  "tags": [
+   "fitted tee",
+   "grey",
+   "cotton"
+  ]
+ },
+ {
+  "id": "sample-029",
+  "brand": "Sample Linen Works",
+  "name": "Wool tailored trousers, charcoal",
+  "category": "bottom",
+  "colours": [
+   "charcoal"
+  ],
+  "fabric": "wool",
+  "price": 260.0,
+  "currency": "USD",
+  "url": "https://example.com/charcoal-wool-tailored-trousers",
+  "image_url": "",
+  "country": "Portugal",
+  "independent": true,
+  "tags": [
+   "tailored trousers",
+   "charcoal",
+   "wool"
+  ]
+ },
+ {
+  "id": "sample-030",
+  "brand": "Sample Tailors",
+  "name": "Wool tailored trousers, camel",
+  "category": "bottom",
+  "colours": [
+   "camel"
+  ],
+  "fabric": "wool",
+  "price": 285.0,
+  "currency": "USD",
+  "url": "https://example.com/camel-wool-tailored-trousers",
+  "image_url": "",
+  "country": "Japan",
+  "independent": true,
+  "tags": [
+   "tailored trousers",
+   "camel",
+   "wool"
+  ]
+ },
+ {
+  "id": "sample-031",
+  "brand": "Sample Tailors",
+  "name": "Wool tailored trousers, cream",
+  "category": "bottom",
+  "colours": [
+   "cream"
+  ],
+  "fabric": "wool",
+  "price": 175.0,
+  "currency": "USD",
+  "url": "https://example.com/cream-wool-tailored-trousers",
+  "image_url": "",
+  "country": "Japan",
+  "independent": true,
+  "tags": [
+   "tailored trousers",
+   "cream",
+   "wool"
+  ]
+ },
+ {
+  "id": "sample-032",
+  "brand": "Sample Linen Works",
+  "name": "Wool tailored trousers, black",
+  "category": "bottom",
+  "colours": [
+   "black"
+  ],
+  "fabric": "wool",
+  "price": 205.0,
+  "currency": "USD",
+  "url": "https://example.com/black-wool-tailored-trousers",
+  "image_url": "",
+  "country": "Portugal",
+  "independent": true,
+  "tags": [
+   "tailored trousers",
+   "black",
+   "wool"
+  ]
+ },
+ {
+  "id": "sample-033",
+  "brand": "Sample Basics",
+  "name": "Wool wide-leg trousers, ivory",
+  "category": "bottom",
+  "colours": [
+   "ivory"
+  ],
+  "fabric": "wool",
+  "price": 195.0,
+  "currency": "USD",
+  "url": "https://example.com/ivory-wool-wide-leg-trousers",
+  "image_url": "",
+  "country": "USA",
+  "independent": false,
+  "tags": [
+   "wide-leg trousers",
+   "ivory",
+   "wool"
+  ]
+ },
+ {
+  "id": "sample-034",
+  "brand": "Sample Market",
+  "name": "Linen wide-leg trousers, camel",
+  "category": "bottom",
+  "colours": [
+   "camel"
+  ],
+  "fabric": "linen",
+  "price": 275.0,
+  "currency": "USD",
+  "url": "https://example.com/camel-linen-wide-leg-trousers",
+  "image_url": "",
+  "country": "UK",
+  "independent": false,
+  "tags": [
+   "wide-leg trousers",
+   "camel",
+   "linen"
+  ]
+ },
+ {
+  "id": "sample-035",
+  "brand": "Sample Knit Co",
+  "name": "Wool wide-leg trousers, black",
+  "category": "bottom",
+  "colours": [
+   "black"
+  ],
+  "fabric": "wool",
+  "price": 260.0,
+  "currency": "USD",
+  "url": "https://example.com/black-wool-wide-leg-trousers",
+  "image_url": "",
+  "country": "Scotland",
+  "independent": true,
+  "tags": [
+   "wide-leg trousers",
+   "black",
+   "wool"
+  ]
+ },
+ {
+  "id": "sample-036",
+  "brand": "Sample Market",
+  "name": "Denim straight jeans, black",
+  "category": "bottom",
+  "colours": [
+   "black"
+  ],
+  "fabric": "denim",
+  "price": 110.0,
+  "currency": "USD",
+  "url": "https://example.com/black-denim-straight-jeans",
+  "image_url": "",
+  "country": "UK",
+  "independent": false,
+  "tags": [
+   "straight jeans",
+   "black",
+   "denim"
+  ]
+ },
+ {
+  "id": "sample-037",
+  "brand": "Sample Market",
+  "name": "Denim straight jeans, indigo",
+  "category": "bottom",
+  "colours": [
+   "indigo"
+  ],
+  "fabric": "denim",
+  "price": 155.0,
+  "currency": "USD",
+  "url": "https://example.com/indigo-denim-straight-jeans",
+  "image_url": "",
+  "country": "UK",
+  "independent": false,
+  "tags": [
+   "straight jeans",
+   "indigo",
+   "denim"
+  ]
+ },
+ {
+  "id": "sample-038",
+  "brand": "Sample Tailors",
+  "name": "Wool midi skirt, black",
+  "category": "bottom",
+  "colours": [
+   "black"
+  ],
+  "fabric": "wool",
+  "price": 125.0,
+  "currency": "USD",
+  "url": "https://example.com/black-wool-midi-skirt",
+  "image_url": "",
+  "country": "Japan",
+  "independent": true,
+  "tags": [
+   "midi skirt",
+   "black",
+   "wool"
+  ]
+ },
+ {
+  "id": "sample-039",
+  "brand": "Sample Studio",
+  "name": "Satin midi skirt, brown",
+  "category": "bottom",
+  "colours": [
+   "brown"
+  ],
+  "fabric": "satin",
+  "price": 115.0,
+  "currency": "USD",
+  "url": "https://example.com/brown-satin-midi-skirt",
+  "image_url": "",
+  "country": "Denmark",
+  "independent": true,
+  "tags": [
+   "midi skirt",
+   "brown",
+   "satin"
+  ]
+ },
+ {
+  "id": "sample-040",
+  "brand": "Sample Studio",
+  "name": "Satin midi skirt, cream",
+  "category": "bottom",
+  "colours": [
+   "cream"
+  ],
+  "fabric": "satin",
+  "price": 195.0,
+  "currency": "USD",
+  "url": "https://example.com/cream-satin-midi-skirt",
+  "image_url": "",
+  "country": "Denmark",
+  "independent": true,
+  "tags": [
+   "midi skirt",
+   "cream",
+   "satin"
+  ]
+ },
+ {
+  "id": "sample-041",
+  "brand": "Sample Leather House",
+  "name": "Silk slip dress, black",
+  "category": "dress",
+  "colours": [
+   "black"
+  ],
+  "fabric": "silk",
+  "price": 275.0,
+  "currency": "USD",
+  "url": "https://example.com/black-silk-slip-dress",
+  "image_url": "",
+  "country": "Italy",
+  "independent": true,
+  "tags": [
+   "slip dress",
+   "black",
+   "silk"
+  ]
+ },
+ {
+  "id": "sample-042",
+  "brand": "Sample Studio",
+  "name": "Satin slip dress, champagne",
+  "category": "dress",
+  "colours": [
+   "champagne"
+  ],
+  "fabric": "satin",
+  "price": 210.0,
+  "currency": "USD",
+  "url": "https://example.com/champagne-satin-slip-dress",
+  "image_url": "",
+  "country": "Denmark",
+  "independent": true,
+  "tags": [
+   "slip dress",
+   "champagne",
+   "satin"
+  ]
+ },
+ {
+  "id": "sample-043",
+  "brand": "Sample Atelier",
+  "name": "Silk slip dress, green",
+  "category": "dress",
+  "colours": [
+   "green"
+  ],
+  "fabric": "silk",
+  "price": 250.0,
+  "currency": "USD",
+  "url": "https://example.com/green-silk-slip-dress",
+  "image_url": "",
+  "country": "France",
+  "independent": true,
+  "tags": [
+   "slip dress",
+   "green",
+   "silk"
+  ]
+ },
+ {
+  "id": "sample-044",
+  "brand": "Sample Tailors",
+  "name": "Wool knit dress, grey",
+  "category": "dress",
+  "colours": [
+   "grey"
+  ],
+  "fabric": "wool",
+  "price": 180.0,
+  "currency": "USD",
+  "url": "https://example.com/grey-wool-knit-dress",
+  "image_url": "",
+  "country": "Japan",
+  "independent": true,
+  "tags": [
+   "knit dress",
+   "grey",
+   "wool"
+  ]
+ },
+ {
+  "id": "sample-045",
+  "brand": "Sample Atelier",
+  "name": "Wool knit dress, camel",
+  "category": "dress",
+  "colours": [
+   "camel"
+  ],
+  "fabric": "wool",
+  "price": 265.0,
+  "currency": "USD",
+  "url": "https://example.com/camel-wool-knit-dress",
+  "image_url": "",
+  "country": "France",
+  "independent": true,
+  "tags": [
+   "knit dress",
+   "camel",
+   "wool"
+  ]
+ },
+ {
+  "id": "sample-046",
+  "brand": "Sample Market",
+  "name": "Wool knit dress, black",
+  "category": "dress",
+  "colours": [
+   "black"
+  ],
+  "fabric": "wool",
+  "price": 265.0,
+  "currency": "USD",
+  "url": "https://example.com/black-wool-knit-dress",
+  "image_url": "",
+  "country": "UK",
+  "independent": false,
+  "tags": [
+   "knit dress",
+   "black",
+   "wool"
+  ]
+ },
+ {
+  "id": "sample-047",
+  "brand": "Sample Knit Co",
+  "name": "Suede ankle boots, tan",
+  "category": "shoes",
+  "colours": [
+   "tan"
+  ],
+  "fabric": "suede",
+  "price": 380.0,
+  "currency": "USD",
+  "url": "https://example.com/tan-suede-ankle-boots",
+  "image_url": "",
+  "country": "Scotland",
+  "independent": true,
+  "tags": [
+   "ankle boots",
+   "tan",
+   "suede"
+  ]
+ },
+ {
+  "id": "sample-048",
+  "brand": "Sample Market",
+  "name": "Leather ankle boots, cognac",
+  "category": "shoes",
+  "colours": [
+   "cognac"
+  ],
+  "fabric": "leather",
+  "price": 240.0,
+  "currency": "USD",
+  "url": "https://example.com/cognac-leather-ankle-boots",
+  "image_url": "",
+  "country": "UK",
+  "independent": false,
+  "tags": [
+   "ankle boots",
+   "cognac",
+   "leather"
+  ]
+ },
+ {
+  "id": "sample-049",
+  "brand": "Sample Knit Co",
+  "name": "Leather ankle boots, black",
+  "category": "shoes",
+  "colours": [
+   "black"
+  ],
+  "fabric": "leather",
+  "price": 320.0,
+  "currency": "USD",
+  "url": "https://example.com/black-leather-ankle-boots",
+  "image_url": "",
+  "country": "Scotland",
+  "independent": true,
+  "tags": [
+   "ankle boots",
+   "black",
+   "leather"
+  ]
+ },
+ {
+  "id": "sample-050",
+  "brand": "Sample Studio",
+  "name": "Leather ankle boots, brown",
+  "category": "shoes",
+  "colours": [
+   "brown"
+  ],
+  "fabric": "leather",
+  "price": 285.0,
+  "currency": "USD",
+  "url": "https://example.com/brown-leather-ankle-boots",
+  "image_url": "",
+  "country": "Denmark",
+  "independent": true,
+  "tags": [
+   "ankle boots",
+   "brown",
+   "leather"
+  ]
+ },
+ {
+  "id": "sample-051",
+  "brand": "Sample Atelier",
+  "name": "Leather chelsea boots, black",
+  "category": "shoes",
+  "colours": [
+   "black"
+  ],
+  "fabric": "leather",
+  "price": 170.0,
+  "currency": "USD",
+  "url": "https://example.com/black-leather-chelsea-boots",
+  "image_url": "",
+  "country": "France",
+  "independent": true,
+  "tags": [
+   "chelsea boots",
+   "black",
+   "leather"
+  ]
+ },
+ {
+  "id": "sample-052",
+  "brand": "Sample Studio",
+  "name": "Leather chelsea boots, brown",
+  "category": "shoes",
+  "colours": [
+   "brown"
+  ],
+  "fabric": "leather",
+  "price": 285.0,
+  "currency": "USD",
+  "url": "https://example.com/brown-leather-chelsea-boots",
+  "image_url": "",
+  "country": "Denmark",
+  "independent": true,
+  "tags": [
+   "chelsea boots",
+   "brown",
+   "leather"
+  ]
+ },
+ {
+  "id": "sample-053",
+  "brand": "Sample Atelier",
+  "name": "Leather heeled sandals, nude",
+  "category": "shoes",
+  "colours": [
+   "nude"
+  ],
+  "fabric": "leather",
+  "price": 185.0,
+  "currency": "USD",
+  "url": "https://example.com/nude-leather-heeled-sandals",
+  "image_url": "",
+  "country": "France",
+  "independent": true,
+  "tags": [
+   "heeled sandals",
+   "nude",
+   "leather"
+  ]
+ },
+ {
+  "id": "sample-054",
+  "brand": "Sample Market",
+  "name": "Leather heeled sandals, gold",
+  "category": "shoes",
+  "colours": [
+   "gold"
+  ],
+  "fabric": "leather",
+  "price": 200.0,
+  "currency": "USD",
+  "url": "https://example.com/gold-leather-heeled-sandals",
+  "image_url": "",
+  "country": "UK",
+  "independent": false,
+  "tags": [
+   "heeled sandals",
+   "gold",
+   "leather"
+  ]
+ },
+ {
+  "id": "sample-055",
+  "brand": "Sample Tailors",
+  "name": "Leather heeled sandals, black",
+  "category": "shoes",
+  "colours": [
+   "black"
+  ],
+  "fabric": "leather",
+  "price": 270.0,
+  "currency": "USD",
+  "url": "https://example.com/black-leather-heeled-sandals",
+  "image_url": "",
+  "country": "Japan",
+  "independent": true,
+  "tags": [
+   "heeled sandals",
+   "black",
+   "leather"
+  ]
+ },
+ {
+  "id": "sample-056",
+  "brand": "Sample Knit Co",
+  "name": "Leather loafers, black",
+  "category": "shoes",
+  "colours": [
+   "black"
+  ],
+  "fabric": "leather",
+  "price": 305.0,
+  "currency": "USD",
+  "url": "https://example.com/black-leather-loafers",
+  "image_url": "",
+  "country": "Scotland",
+  "independent": true,
+  "tags": [
+   "loafers",
+   "black",
+   "leather"
+  ]
+ },
+ {
+  "id": "sample-057",
+  "brand": "Sample Linen Works",
+  "name": "Leather loafers, burgundy",
+  "category": "shoes",
+  "colours": [
+   "burgundy"
+  ],
+  "fabric": "leather",
+  "price": 300.0,
+  "currency": "USD",
+  "url": "https://example.com/burgundy-leather-loafers",
+  "image_url": "",
+  "country": "Portugal",
+  "independent": true,
+  "tags": [
+   "loafers",
+   "burgundy",
+   "leather"
+  ]
+ },
+ {
+  "id": "sample-058",
+  "brand": "Sample Basics",
+  "name": "Leather loafers, tan",
+  "category": "shoes",
+  "colours": [
+   "tan"
+  ],
+  "fabric": "leather",
+  "price": 195.0,
+  "currency": "USD",
+  "url": "https://example.com/tan-leather-loafers",
+  "image_url": "",
+  "country": "USA",
+  "independent": false,
+  "tags": [
+   "loafers",
+   "tan",
+   "leather"
+  ]
+ },
+ {
+  "id": "sample-059",
+  "brand": "Sample Knit Co",
+  "name": "Leather ballet flats, black",
+  "category": "shoes",
+  "colours": [
+   "black"
+  ],
+  "fabric": "leather",
+  "price": 225.0,
+  "currency": "USD",
+  "url": "https://example.com/black-leather-ballet-flats",
+  "image_url": "",
+  "country": "Scotland",
+  "independent": true,
+  "tags": [
+   "ballet flats",
+   "black",
+   "leather"
+  ]
+ },
+ {
+  "id": "sample-060",
+  "brand": "Sample Basics",
+  "name": "Leather ballet flats, red",
+  "category": "shoes",
+  "colours": [
+   "red"
+  ],
+  "fabric": "leather",
+  "price": 240.0,
+  "currency": "USD",
+  "url": "https://example.com/red-leather-ballet-flats",
+  "image_url": "",
+  "country": "USA",
+  "independent": false,
+  "tags": [
+   "ballet flats",
+   "red",
+   "leather"
+  ]
+ },
+ {
+  "id": "sample-061",
+  "brand": "Sample Studio",
+  "name": "Leather ballet flats, cream",
+  "category": "shoes",
+  "colours": [
+   "cream"
+  ],
+  "fabric": "leather",
+  "price": 140.0,
+  "currency": "USD",
+  "url": "https://example.com/cream-leather-ballet-flats",
+  "image_url": "",
+  "country": "Denmark",
+  "independent": true,
+  "tags": [
+   "ballet flats",
+   "cream",
+   "leather"
+  ]
+ },
+ {
+  "id": "sample-062",
+  "brand": "Sample Tailors",
+  "name": "Leather shoulder bag, black",
+  "category": "bag",
+  "colours": [
+   "black"
+  ],
+  "fabric": "leather",
+  "price": 380.0,
+  "currency": "USD",
+  "url": "https://example.com/black-leather-shoulder-bag",
+  "image_url": "",
+  "country": "Japan",
+  "independent": true,
+  "tags": [
+   "shoulder bag",
+   "black",
+   "leather"
+  ]
+ },
+ {
+  "id": "sample-063",
+  "brand": "Sample Atelier",
+  "name": "Leather shoulder bag, brown",
+  "category": "bag",
+  "colours": [
+   "brown"
+  ],
+  "fabric": "leather",
+  "price": 365.0,
+  "currency": "USD",
+  "url": "https://example.com/brown-leather-shoulder-bag",
+  "image_url": "",
+  "country": "France",
+  "independent": true,
+  "tags": [
+   "shoulder bag",
+   "brown",
+   "leather"
+  ]
+ },
+ {
+  "id": "sample-064",
+  "brand": "Sample Knit Co",
+  "name": "Leather shoulder bag, burgundy",
+  "category": "bag",
+  "colours": [
+   "burgundy"
+  ],
+  "fabric": "leather",
+  "price": 325.0,
+  "currency": "USD",
+  "url": "https://example.com/burgundy-leather-shoulder-bag",
+  "image_url": "",
+  "country": "Scotland",
+  "independent": true,
+  "tags": [
+   "shoulder bag",
+   "burgundy",
+   "leather"
+  ]
+ },
+ {
+  "id": "sample-065",
+  "brand": "Sample Tailors",
+  "name": "Leather tote, black",
+  "category": "bag",
+  "colours": [
+   "black"
+  ],
+  "fabric": "leather",
+  "price": 230.0,
+  "currency": "USD",
+  "url": "https://example.com/black-leather-tote",
+  "image_url": "",
+  "country": "Japan",
+  "independent": true,
+  "tags": [
+   "tote",
+   "black",
+   "leather"
+  ]
+ },
+ {
+  "id": "sample-066",
+  "brand": "Sample Leather House",
+  "name": "Canvas tote, tan",
+  "category": "bag",
+  "colours": [
+   "tan"
+  ],
+  "fabric": "canvas",
+  "price": 320.0,
+  "currency": "USD",
+  "url": "https://example.com/tan-canvas-tote",
+  "image_url": "",
+  "country": "Italy",
+  "independent": true,
+  "tags": [
+   "tote",
+   "tan",
+   "canvas"
+  ]
+ },
+ {
+  "id": "sample-067",
+  "brand": "Sample Leather House",
+  "name": "Silk silk scarf, ivory",
+  "category": "accessory",
+  "colours": [
+   "ivory"
+  ],
+  "fabric": "silk",
+  "price": 95.0,
+  "currency": "USD",
+  "url": "https://example.com/ivory-silk-silk-scarf",
+  "image_url": "",
+  "country": "Italy",
+  "independent": true,
+  "tags": [
+   "silk scarf",
+   "ivory",
+   "silk"
+  ]
+ },
+ {
+  "id": "sample-068",
+  "brand": "Sample Market",
+  "name": "Silk silk scarf, navy",
+  "category": "accessory",
+  "colours": [
+   "navy"
+  ],
+  "fabric": "silk",
+  "price": 90.0,
+  "currency": "USD",
+  "url": "https://example.com/navy-silk-silk-scarf",
+  "image_url": "",
+  "country": "UK",
+  "independent": false,
+  "tags": [
+   "silk scarf",
+   "navy",
+   "silk"
+  ]
+ },
+ {
+  "id": "sample-069",
+  "brand": "Sample Linen Works",
+  "name": "Silk silk scarf, red",
+  "category": "accessory",
+  "colours": [
+   "red"
+  ],
+  "fabric": "silk",
+  "price": 60.0,
+  "currency": "USD",
+  "url": "https://example.com/red-silk-silk-scarf",
+  "image_url": "",
+  "country": "Portugal",
+  "independent": true,
+  "tags": [
+   "silk scarf",
+   "red",
+   "silk"
+  ]
+ },
+ {
+  "id": "sample-070",
+  "brand": "Sample Atelier",
+  "name": "Leather leather belt, black",
+  "category": "accessory",
+  "colours": [
+   "black"
+  ],
+  "fabric": "leather",
+  "price": 135.0,
+  "currency": "USD",
+  "url": "https://example.com/black-leather-leather-belt",
+  "image_url": "",
+  "country": "France",
+  "independent": true,
+  "tags": [
+   "leather belt",
+   "black",
+   "leather"
+  ]
+ },
+ {
+  "id": "sample-071",
+  "brand": "Sample Basics",
+  "name": "Leather leather belt, brown",
+  "category": "accessory",
+  "colours": [
+   "brown"
+  ],
+  "fabric": "leather",
+  "price": 115.0,
+  "currency": "USD",
+  "url": "https://example.com/brown-leather-leather-belt",
+  "image_url": "",
+  "country": "USA",
+  "independent": false,
+  "tags": [
+   "leather belt",
+   "brown",
+   "leather"
+  ]
+ }
+]

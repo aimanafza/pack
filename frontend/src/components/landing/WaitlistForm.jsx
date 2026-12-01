@@ -7,6 +7,8 @@ import styles from './WaitlistForm.module.css'
 export default function WaitlistForm({ variant }) {
   const [email, setEmail] = useState('')
   const [status, setStatus] = useState('idle') // idle | loading | success | error
+  // What PACK says back: joined, or already asked (same email again)
+  const [reply, setReply] = useState('')
   const [errorMsg, setErrorMsg] = useState('')
 
   async function handleSubmit(e) {
@@ -15,7 +17,8 @@ export default function WaitlistForm({ variant }) {
     setStatus('loading')
     setErrorMsg('')
     try {
-      await api.post('/waitlist', { email: email.trim() })
+      const { data } = await api.post('/waitlist', { email: email.trim() })
+      setReply(data.message || "You're on the list. We'll be in touch.")
       setStatus('success')
     } catch (err) {
       const detail = err.response?.data?.detail
@@ -25,7 +28,7 @@ export default function WaitlistForm({ variant }) {
   }
 
   if (status === 'success') {
-    return <p className={styles.success}>You're on the list. We'll be in touch.</p>
+    return <p className={styles.success} role="status">{reply}</p>
   }
 
   return (

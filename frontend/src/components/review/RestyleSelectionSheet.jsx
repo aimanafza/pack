@@ -70,7 +70,7 @@ export default function RestyleSelectionSheet({ items, onConfirm, onCancel }) {
           onClick={() => onConfirm(Array.from(selectedIds))}
           type="button"
         >
-          Restyle with {selectedIds.size > 0 ? `${selectedIds.size} piece${selectedIds.size > 1 ? 's' : ''}` : 'these pieces'} →
+          Restyle with {selectedIds.size > 0 ? `${selectedIds.size} piece${selectedIds.size > 1 ? 's' : ''}` : 'these pieces'}
         </button>
 
         <button className={styles.cancelBtn} onClick={onCancel} type="button">

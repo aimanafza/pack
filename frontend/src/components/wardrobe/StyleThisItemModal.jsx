@@ -3,6 +3,7 @@ import ReactDOM from 'react-dom'
 import { motion, AnimatePresence } from 'framer-motion'
 import api from '../../utils/api'
 import styles from './StyleThisItemModal.module.css'
+import Chevron from '../ui/Chevron.jsx'
 
 const LOADING_LINES = [
   'Reading your wardrobe…',
@@ -354,7 +355,7 @@ export default function StyleThisItemModal({ item, onClose, onLooksApproved }) {
               className={styles.ctaBtn}
               onClick={handleGenerate}
             >
-              Generate looks →
+              Generate looks
             </button>
           </div>
         )}
@@ -397,8 +398,8 @@ export default function StyleThisItemModal({ item, onClose, onLooksApproved }) {
             >
               {!swipeHintSeen && (
                 <div className={styles.swipeHint}>
-                  <span>← Pass</span>
-                  <span>Approve →</span>
+                  <span><Chevron direction="left" size={12} /> Pass</span>
+                  <span>Approve <Chevron direction="right" size={12} /></span>
                 </div>
               )}
               {currentOutfit._approved && currentOutfit.avatar_image_url ? (
@@ -435,7 +436,7 @@ export default function StyleThisItemModal({ item, onClose, onLooksApproved }) {
                   className={styles.notesToggle}
                   onClick={() => setNotesExpanded(x => !x)}
                 >
-                  Styling notes {notesExpanded ? '↑' : '↓'}
+                  Styling notes <Chevron direction={notesExpanded ? 'up' : 'down'} size={12} />
                 </button>
                 <AnimatePresence>
                   {notesExpanded && (
@@ -462,7 +463,7 @@ export default function StyleThisItemModal({ item, onClose, onLooksApproved }) {
                   onClick={handlePass}
                   disabled={isApproving}
                 >
-                  Pass →
+                  Pass
                 </button>
                 <button
                   type="button"
@@ -481,7 +482,7 @@ export default function StyleThisItemModal({ item, onClose, onLooksApproved }) {
                   className={styles.passBtn}
                   onClick={handlePass}
                 >
-                  Next →
+                  Next
                 </button>
               </div>
             )}

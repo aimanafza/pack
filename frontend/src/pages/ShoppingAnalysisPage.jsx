@@ -140,7 +140,7 @@ export default function ShoppingAnalysisPage() {
   return (
     <>
       <div className={styles.header}>
-        <BackLink to="/profile/shopping">Shopping history</BackLink>
+        <BackLink to="/shop">Shop</BackLink>
       </div>
 
       <div className={styles.layout}>

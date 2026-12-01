@@ -99,20 +99,20 @@ export default function TripDetailPage() {
     return (
       <div className={styles.notFound}>
         <p className={styles.notFoundText}>Trip not found.</p>
-        <button className={styles.back} onClick={() => navigate('/trips')}>Back to Trips</button>
+        <button className={styles.back} onClick={() => navigate('/plan')}>Back to Plan</button>
       </div>
     )
   }
 
   return (
     <>
-      <BackLink to="/trips" className={styles.backLink}>Trips</BackLink>
+      <BackLink to="/plan" className={styles.backLink}>Plan</BackLink>
       <TripDetail
         trip={activeTrip}
         onGeneratePacking={handleGeneratePacking}
         onUnapproveOutfits={handleUnapproveOutfits}
         onEditTrip={editTrip}
-        onDeleteTrip={async () => { await deleteTrip(id); navigate('/trips') }}
+        onDeleteTrip={async () => { await deleteTrip(id); navigate('/plan') }}
         packingLoading={packingLoading}
         packingError={packingError}
       />

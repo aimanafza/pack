@@ -1,4 +1,5 @@
 import html
+import re
 import uuid
 from datetime import datetime, timedelta
 from urllib.parse import quote
@@ -7,6 +8,9 @@ from fastapi.responses import HTMLResponse
 from pydantic import BaseModel
 
 from app.core.config import settings
+from pymongo.errors import DuplicateKeyError
+
+from app.models.user import User
 from app.models.waitlist import WaitlistEntry
 from app.services.email import send_waitlist_notification, send_invite_email
 
@@ -40,20 +44,51 @@ class WaitlistBody(BaseModel):
     email: str
 
 
+def _normal(email: str) -> str:
+    return (email or "").strip().lower()
+
+
+async def _find_entry(email: str):
+    """The waitlist entry for an email, whatever capitals it was typed with."""
+    return await WaitlistEntry.find_one(WaitlistEntry.email == email) or await WaitlistEntry.find_one(
+        {"email": {"$regex": f"^{re.escape(email)}$", "$options": "i"}})
+
+
+# What someone sees when they try to join again with the same email
+ALREADY = {
+    "account": "You already have a PACK account. Sign in with this email.",
+    "approved": "You're already in. Check your inbox for your invite, or sign in.",
+    "pending": "Your request is already in. We'll email you as soon as your spot is ready.",
+}
+
+
 @router.post("")
 async def join_waitlist(body: WaitlistBody):
-    existing = await WaitlistEntry.find_one(WaitlistEntry.email == body.email)
+    """Join once per email. Trying again (any capitals, stray spaces, a double tap)
+    gets a friendly note about where they stand, and you get no second notification."""
+    email = _normal(body.email)
+    if not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", email):
+        raise HTTPException(status_code=400, detail="That doesn't look like an email address. Check it and try again.")
+
+    if await User.find_one({"email": {"$regex": f"^{re.escape(email)}$", "$options": "i"}}):
+        return {"success": True, "data": {"already": True, "status": "account"}, "message": ALREADY["account"]}
+
+    existing = await _find_entry(email)
     if existing:
-        raise HTTPException(status_code=400, detail="This email is already on the waitlist.")
+        # A turned-down request reads the same as a waiting one
+        state = "approved" if existing.status == "approved" else "pending"
+        return {"success": True, "data": {"already": True, "status": state}, "message": ALREADY[state]}
 
-    entry = WaitlistEntry(email=body.email)
-    await entry.insert()
+    try:
+        await WaitlistEntry(email=email).insert()
+    except DuplicateKeyError:
+        # The same email arrived twice at once; the first one counts
+        return {"success": True, "data": {"already": True, "status": "pending"}, "message": ALREADY["pending"]}
 
-    send_waitlist_notification(body.email)
-
+    send_waitlist_notification(email)
     return {
         "success": True,
-        "data": None,
+        "data": {"already": False, "status": "pending"},
         "message": "You're on the list. We'll be in touch.",
     }
 
@@ -64,7 +99,7 @@ def _check_secret(secret: str) -> None:
 
 
 async def _get_entry(email: str) -> WaitlistEntry:
-    entry = await WaitlistEntry.find_one(WaitlistEntry.email == email)
+    entry = await _find_entry(_normal(email))
     if not entry:
         raise HTTPException(status_code=404, detail="Email not found in waitlist.")
     return entry

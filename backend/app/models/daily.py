@@ -12,6 +12,19 @@ class DailyOutfit(BaseModel):
     item_image_urls: List[str] = []
     claude_note: str = ""
     occasion_tags: List[str] = []
+    edited: bool = False  # the member changed pieces by hand or through Tell PACK
+    # Where the member placed each piece on the board, in % of the board:
+    # {item_id: {"x", "y", "w", "h", "z"}}. Empty means PACK's own layout.
+    board: dict = {}
+
+
+class TweakMessage(BaseModel):
+    """One line of the Tell PACK conversation about a day's look."""
+    role: str  # "member" | "pack"
+    text: str
+    outfit_index: int = 0
+    image_urls: List[str] = []
+    at: datetime = Field(default_factory=datetime.utcnow)
 
 
 class DailyStylingPrefs(BaseModel):
@@ -43,12 +56,14 @@ class DailyLook(Document):
     user_id: PydanticObjectId
     date: str  # ISO date string "YYYY-MM-DD"
     occasion: str
-    mood: str
+    mood: Optional[str] = None
     vibe: Optional[str] = None
     weather_summary: str = ""
+    location: str = ""  # city the weather came from, shown beside it on Plan
     generated_outfits: List[DailyOutfit] = []
     chosen_outfit_index: Optional[int] = None
     chosen_item_ids: List[str] = []
+    tweak_chat: List[TweakMessage] = []
     status: str = "generated"  # "generated" | "chosen" | "skipped"
     created_at: datetime = Field(default_factory=datetime.utcnow)
 

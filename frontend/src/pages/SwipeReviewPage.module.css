@@ -384,10 +384,6 @@
   line-height: var(--leading-snug);
 }
 
-.gapItem::before {
-  content: '→ ';
-}
-
 /* ── Footer — fixed, full width ─────────────────────────── */
 .footer {
   position: fixed;

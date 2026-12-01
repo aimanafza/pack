@@ -31,21 +31,22 @@ def _safe_json_loads(raw: str) -> dict:
             inner = inner[4:]
         text = inner.split("```")[0].strip()
 
-    # 2. First attempt — clean input
+    # 2. First attempt. strict=False lets a raw line break inside a string through,
+    # which the model sometimes writes in long notes.
     try:
-        return json.loads(text)
+        return json.loads(text, strict=False)
     except json.JSONDecodeError:
         pass
 
-    # 3. Strip // single-line comments
-    text = re.sub(r'//[^\n]*', '', text)
+    # 3. Strip // comment lines (only whole lines, so https:// links survive)
+    text = re.sub(r'(?m)^\s*//[^\n]*', '', text)
 
     # 4. Strip trailing commas before ] or }
     text = re.sub(r',\s*([}\]])', r'\1', text)
 
     # 5. Second attempt after cleanup
     try:
-        return json.loads(text)
+        return json.loads(text, strict=False)
     except json.JSONDecodeError as e:
         logger.error(f"_safe_json_loads: could not parse Claude JSON — {e}\nRaw (first 300): {text[:300]}")
         raise
@@ -156,6 +157,7 @@ Rules:
 - Consider the weather. Cold: add a layer. Rain: avoid delicate fabrics. Warm: breathable fabrics first
 - For underused items in style_insights: work them in where they fit naturally
 - Write one sentence per outfit. Direct, specific, no filler. Like a real stylist texting you in the morning
+- Never use em dashes. Use commas or full stops instead
 
 Return ONLY valid JSON. No preamble. No markdown fences."""
 
@@ -287,13 +289,20 @@ async def generate_daily_outfits(
         names = ", ".join(a.get("name", a.get("item_id", "")) for a in anchor_items)
         anchor_block = f"\n\nITEMS I'M DEFINITELY WEARING TODAY: {names}\nBuild at least one outfit around each of these. They must appear in the suggestions."
 
-    user_message_text = f"""Style me for today.
+    if weather:
+        weather_line = (f"{weather.get('temp_c')}°C, {weather.get('condition')}. Feels like "
+                        f"{weather.get('feels_like_c')}°C. Rain chance: {weather.get('rain_chance', 0)}%.")
+    else:
+        weather_line = "not known (no location shared), so dress for a typical day this time of year"
+    day_label = context.get("day_label") or "today"
 
-Today's context:
+    user_message_text = f"""Style me for {day_label}.
+
+The day's context:
 - Occasion: {context['occasion']}
-- Mood: {context['mood']}
-- Vibe: {context.get('vibe', 'not specified')}
-- Weather: {weather.get('temp_c', 20)}°C, {weather.get('condition', 'Clear')}. Feels like {weather.get('feels_like_c', 20)}°C. Rain chance: {weather.get('rain_chance', 0)}%.{context_note_line}{anchor_block}{prefs_block}{daily_dna_block}
+- Mood: {context.get('mood') or 'not specified'}
+- Vibe: {context.get('vibe') or 'not specified'}
+- Weather: {weather_line}{context_note_line}{anchor_block}{prefs_block}{daily_dna_block}
 My wardrobe:
 {wardrobe_block}
 
@@ -344,6 +353,165 @@ Return ONLY this exact JSON — no preamble, no markdown fences:
             return _safe_json_loads(block.text)
 
     return {"outfits": []}
+
+
+_REFINE_SYSTEM = """You are PACK's personal stylist, adjusting one outfit with the member in a short chat.
+
+The member tells you what to change. Change only what they ask for, plus anything that must
+change for the look to still work (if they swap to boots for biking, a long coat may need to go).
+Use only pieces from their wardrobe list, by their P label. Keep at least a top and bottom, or a dress,
+and shoes. Respect the weather.
+
+Reply in one or two short sentences, warm and direct, like a stylist texting back: say what you
+changed and why. Never mention being an AI or any model. Never use em dashes.
+
+Return ONLY JSON, no preamble:
+{"reply": "what you changed and why", "items": ["P3", "P12", "P40"], "claude_note": "one sentence on why the new look works"}
+"items" lists the label (P1, P2, ...) of every piece in the new outfit. The labels are for this list only: never put them in your reply or note, name the pieces instead."""
+
+
+async def refine_daily_outfit(
+    current_items: list,
+    wardrobe: list,
+    message: str,
+    history: list,
+    weather_summary: str = "",
+    occasion: str = "",
+    day_label: str = "today",
+    preferences: dict = None,
+    recently_worn_ids: set = None,
+    inspiration_image_urls: list = None,
+) -> dict:
+    """One Tell PACK turn: the member's instruction applied to their current outfit.
+    Returns {"reply", "item_ids", "claude_note"}; ids are checked by the caller."""
+    recently_worn_ids = recently_worn_ids or set()
+    # Short labels instead of 24-character database ids: the model copies these
+    # reliably, and they are mapped back to real ids below
+    ref_of = {item["id"]: f"P{n + 1}" for n, item in enumerate(wardrobe)}
+    id_of = {ref: iid for iid, ref in ref_of.items()}
+    wardrobe_lines = "\n".join(
+        f'- {ref_of[i["id"]]} | {i["name"]} | {i.get("category","")} | '
+        f'{", ".join(i["color"]) if isinstance(i.get("color"), list) else i.get("color","")} | '
+        f'{i.get("fabric","")} | formality:{i.get("formality","")} | '
+        f'worn_recently:{"yes" if i["id"] in recently_worn_ids else "no"}'
+        for i in wardrobe
+    )
+    current = "\n".join(f'- {ref_of.get(i["id"], "?")} | {i["name"]} | {i.get("category","")}' for i in current_items)
+    convo = "\n".join(f'{"Member" if m["role"] == "member" else "PACK"}: {m["text"]}' for m in history[-8:])
+    always = (preferences or {}).get("stylist_notes")
+
+    text = f"""The day: {day_label}. Occasion: {occasion or "not specified"}. Weather: {weather_summary or "not known"}.
+{f"Always remember: {always}" if always else ""}
+
+The current outfit:
+{current}
+
+{f"Our chat so far:{chr(10)}{convo}{chr(10)}" if convo else ""}The member says: {message}
+
+Their wardrobe:
+{wardrobe_lines}"""
+
+    content = []
+    if inspiration_image_urls:
+        try:
+            content.extend(await _fetch_image_content_blocks(inspiration_image_urls, limit=3))
+            text = "The member attached the image(s) above as inspiration for the change.\n\n" + text
+        except Exception:
+            pass
+    content.append({"type": "text", "text": text})
+
+    response = await client.messages.create(
+        model="claude-sonnet-4-6",
+        max_tokens=800,
+        system=_REFINE_SYSTEM,
+        messages=[{"role": "user", "content": content}],
+    )
+    for block in response.content:
+        if hasattr(block, "text"):
+            result = _safe_json_loads(block.text)
+            refs = result.get("items") or result.get("item_ids") or []
+            result["item_ids"] = [id_of[r] for r in refs if r in id_of]
+            # The labels mean nothing to the member, so keep them out of anything shown
+            for key in ("reply", "claude_note"):
+                if result.get(key):
+                    result[key] = re.sub(r"\s*\(?\bP\d+\b\)?", "", result[key]).strip()
+            return result
+    return {}
+
+
+_GAPS_SYSTEM = """You are PACK's personal stylist reading a member's whole wardrobe to find what it is missing.
+
+Name the three gaps that would unlock the most new outfits from what they already own: a piece
+they lack, not a trend. Rank them, most useful first. Name each gap in two to five words, starting
+with a capital letter, specific about the kind of piece and its colour or fabric ("A grey or camel
+knit", "Weatherproof boots"), never a brand or a product. The reason is one sentence of 25 words or
+fewer, in plain words, naming at most two of their actual pieces. Count how many pieces they own
+that it would work with.
+
+Never mention being an AI or any model. Never use em dashes.
+
+Return ONLY JSON:
+{"gaps": [{"rank": 1, "name": "short name of the piece", "reason": "one sentence", "category": "top|bottom|dress|outerwear|shoes|bag|accessory", "works_with_count": 12}]}"""
+
+
+async def find_wardrobe_gaps(wardrobe: list, style_dna: dict = None, preferences: dict = None) -> list:
+    """The three pieces a wardrobe is missing, ranked by how many looks they unlock."""
+    lines = "\n".join(
+        f'- {i["name"]} | {i.get("category","")} | {", ".join(i["color"]) if isinstance(i.get("color"), list) else i.get("color","")} | '
+        f'{i.get("fabric","")} | seasons:{",".join(i.get("season") or [])} | occasions:{",".join(i.get("occasions") or [])}'
+        for i in wardrobe
+    )
+    dna = style_dna or {}
+    prefs = preferences or {}
+    context = "\n".join(x for x in [
+        f"Style: {dna.get('headline')}" if dna.get("headline") else "",
+        f"Keywords: {', '.join(dna.get('style_keywords') or [])}" if dna.get("style_keywords") else "",
+        f"Gaps noticed before: {', '.join(dna.get('style_gaps') or [])}" if dna.get("style_gaps") else "",
+        f"Dresses for: {', '.join(prefs.get('dresses_for') or [])}" if prefs.get("dresses_for") else "",
+        f"Colours they avoid: {', '.join(prefs.get('colors_to_avoid') or [])}" if prefs.get("colors_to_avoid") else "",
+    ] if x)
+    response = await client.messages.create(
+        model="claude-sonnet-4-6",
+        max_tokens=900,
+        system=_GAPS_SYSTEM,
+        messages=[{"role": "user", "content": f"{context}\n\nTheir wardrobe ({len(wardrobe)} pieces):\n{lines}"}],
+    )
+    for block in response.content:
+        if hasattr(block, "text"):
+            return _safe_json_loads(block.text).get("gaps", [])
+    return []
+
+
+_PICKS_SYSTEM = """You are PACK's personal stylist choosing what a member should buy online to fill the
+gaps in their wardrobe. You get their gaps and a shortlist of products, each with a label (C1, C2...).
+
+Choose up to six products that best fill the gaps for this person: the right piece, colours that
+work with what they own, a sensible price. Prefer independent brands when they are as good a fit.
+Order them best first. For each, write one reason of 18 words or fewer that says why it suits them.
+Never mention labels, AI or any model in the reasons. Never use em dashes.
+
+Return ONLY JSON: {"picks": [{"ref": "C3", "reason": "one short sentence"}]}"""
+
+
+async def rank_shop_picks(gaps: list, candidates: list, style_note: str = "") -> list:
+    """One call that ranks a pre-scored shortlist. `candidates` are dicts with a "ref"
+    label; returns [{"ref", "reason"}] best first."""
+    gap_lines = "\n".join(f'- {g["name"]}: {g["reason"]}' for g in gaps)
+    product_lines = "\n".join(
+        f'- {c["ref"]} | for: {c["gap"]} | {c["brand"]}{" (independent)" if c.get("independent") else ""} | '
+        f'{c["name"]} | {c["price"]} {c["currency"]} | goes with {c["unlocks"]} of their pieces'
+        for c in candidates
+    )
+    response = await client.messages.create(
+        model="claude-sonnet-4-6",
+        max_tokens=900,
+        system=_PICKS_SYSTEM,
+        messages=[{"role": "user", "content": f"{style_note}\n\nTheir gaps:\n{gap_lines}\n\nShortlist:\n{product_lines}"}],
+    )
+    for block in response.content:
+        if hasattr(block, "text"):
+            return _safe_json_loads(block.text).get("picks", [])
+    return []
 
 
 async def analyze_vibe(image_urls: list[str]) -> dict:

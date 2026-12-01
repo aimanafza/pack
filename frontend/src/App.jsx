@@ -1,4 +1,4 @@
-import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
+import { BrowserRouter, Routes, Route, Navigate, useParams } from 'react-router-dom'
 import useStore from './store/index.js'
 import PageWrapper from './components/layout/PageWrapper.jsx'
 import ScrollToTop from './components/ScrollToTop.jsx'
@@ -9,7 +9,7 @@ import AuthPage from './pages/AuthPage.jsx'
 import OnboardingPage from './pages/OnboardingPage.jsx'
 import DashboardPage from './pages/DashboardPage.jsx'
 import WardrobePage from './pages/WardrobePage.jsx'
-import TripsPage from './pages/TripsPage.jsx'
+import PlanPage from './pages/PlanPage.jsx'
 import NewTripPage from './pages/NewTripPage.jsx'
 import TripDetailPage from './pages/TripDetailPage.jsx'
 import ProfilePage from './pages/ProfilePage.jsx'
@@ -19,11 +19,17 @@ import SwipeReviewPage from './pages/SwipeReviewPage.jsx'
 import WardrobeItemDetailPage from './pages/WardrobeItemDetailPage.jsx'
 import AvatarBuilder from './pages/AvatarBuilder.jsx'
 import RegisterPage from './pages/RegisterPage.jsx'
-import DailyStylingPage from './pages/DailyStylingPage.jsx'
+import TweakLookPage from './pages/TweakLookPage.jsx'
 import ExtensionLoginPage from './pages/ExtensionLoginPage.jsx'
-import ShoppingHistoryPage from './pages/ShoppingHistoryPage.jsx'
+import ShopPage from './pages/ShopPage.jsx'
 import ShoppingAnalysisPage from './pages/ShoppingAnalysisPage.jsx'
 import BulkUploadPage from './pages/BulkUploadPage.jsx'
+
+// Old shopping links (the extension and older emails use them) land on the same check under Shop
+function OldShoppingCheckRedirect() {
+  const { analysis_id } = useParams()
+  return <Navigate to={`/shop/checks/${analysis_id}`} replace />
+}
 
 function PrivateRoute({ children }) {
   const token = useStore((s) => s.token)
@@ -58,21 +64,25 @@ export default function App() {
         <Route path="/wardrobe/review" element={<WithLayout><BulkUploadPage /></WithLayout>} />
         <Route path="/wardrobe/upload" element={<Navigate to="/wardrobe/review" replace />} />
         <Route path="/wardrobe/:item_id" element={<WithLayout><WardrobeItemDetailPage /></WithLayout>} />
-        <Route path="/trips" element={<WithLayout><TripsPage /></WithLayout>} />
+        <Route path="/plan" element={<WithLayout><PlanPage /></WithLayout>} />
+        <Route path="/plan/today" element={<WithLayout><TweakLookPage /></WithLayout>} />
+        <Route path="/trips" element={<Navigate to="/plan" replace />} />
+        <Route path="/daily" element={<Navigate to="/plan" replace />} />
         <Route path="/trips/new" element={<WithLayout><NewTripPage /></WithLayout>} />
         <Route path="/trips/:id" element={<WithLayout><TripDetailPage /></WithLayout>} />
         <Route path="/profile" element={<WithLayout><ProfilePage /></WithLayout>} />
         <Route path="/profile/style-dna" element={<WithLayout><StyleDNAPage /></WithLayout>} />
         <Route path="/profile/build-avatar" element={<PrivateRoute><AvatarBuilder /></PrivateRoute>} />
-        <Route path="/daily" element={<WithLayout><DailyStylingPage /></WithLayout>} />
         {/* Swipe review + packing: no sidebar, distraction-free full-width */}
         <Route path="/trips/:id/review" element={<PrivateRoute><SwipeReviewPage /></PrivateRoute>} />
         <Route path="/trips/:id/pack" element={<WithLayout><PackingPage /></WithLayout>} />
         {/* Extension auth bridge — no sidebar, full page */}
         <Route path="/auth/extension-login" element={<ExtensionLoginPage />} />
-        {/* Shopping history — profile sub-pages */}
-        <Route path="/profile/shopping" element={<WithLayout><ShoppingHistoryPage /></WithLayout>} />
-        <Route path="/profile/shopping/:analysis_id" element={<WithLayout><ShoppingAnalysisPage /></WithLayout>} />
+        {/* Shop and its purchase checks */}
+        <Route path="/shop" element={<WithLayout><ShopPage /></WithLayout>} />
+        <Route path="/shop/checks/:analysis_id" element={<WithLayout><ShoppingAnalysisPage /></WithLayout>} />
+        <Route path="/profile/shopping" element={<Navigate to="/shop" replace />} />
+        <Route path="/profile/shopping/:analysis_id" element={<OldShoppingCheckRedirect />} />
       </Routes>
     </BrowserRouter>
   )

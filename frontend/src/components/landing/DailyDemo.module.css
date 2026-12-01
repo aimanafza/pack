@@ -1,0 +1,458 @@
+/* The Style your day film on an iPhone: lock screen, PACK notification, the app.
+   The phone's own chrome (status bar, notification glass, lock buttons) follows iOS;
+   everything inside the app is PACK's type and palette. */
+
+.stage {
+  display: flex;
+  justify-content: center;
+  user-select: none;
+}
+
+/* ── Lock screen ─────────────────────────────── */
+.lock {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  transition: transform 0.4s ease, opacity 0.4s ease;
+}
+
+.lockBehind {
+  transform: scale(0.94);
+  opacity: 0;
+}
+
+.wallpaper {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0;
+  transition: opacity 0.6s ease;
+}
+
+.wallOn {
+  opacity: 1;
+}
+
+.date,
+.clock {
+  position: relative;
+  z-index: 1;
+  text-align: center;
+  color: var(--color-text-primary);
+  /* A soft glow keeps the time readable over a busy wallpaper, as iOS does */
+  text-shadow: 0 0 14px rgba(247, 245, 242, 0.95), 0 0 4px rgba(247, 245, 242, 0.8);
+}
+
+.date {
+  margin-top: 52px;
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.clock {
+  font-size: 68px;
+  font-weight: 400;
+  line-height: 1;
+  letter-spacing: -0.02em;
+}
+
+/* iOS notification: frosted glass, rounded, slides up into place */
+.notice {
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  bottom: 92px;
+  z-index: 2;
+  display: flex;
+  gap: 9px;
+  align-items: flex-start;
+  padding: 10px 11px;
+  border-radius: 20px;
+  background: rgba(247, 245, 242, 0.78);
+  -webkit-backdrop-filter: blur(18px) saturate(1.3);
+  backdrop-filter: blur(18px) saturate(1.3);
+  opacity: 0;
+  transform: translateY(24px);
+  transition: opacity 0.4s ease, transform 0.45s cubic-bezier(0.34, 1.3, 0.64, 1);
+}
+
+.noticeIn {
+  opacity: 1;
+  transform: none;
+}
+
+.noticeTapped {
+  transform: scale(0.96);
+  transition: transform 0.12s ease;
+}
+
+.appIcon {
+  width: 30px;
+  height: 30px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 7px;
+  background: #1A1A18;
+}
+
+.appIcon img {
+  width: 24px;
+  height: 24px;
+}
+
+.noticeText {
+  flex: 1;
+  min-width: 0;
+}
+
+.noticeTop {
+  display: flex;
+  justify-content: space-between;
+  font-size: 9px;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--color-text-secondary);
+}
+
+.noticeTitle {
+  margin-top: 1px;
+  font-size: 11.5px;
+  font-weight: 500;
+  line-height: 1.3;
+}
+
+.noticeBody {
+  margin-top: 1px;
+  font-size: 11px;
+  line-height: 1.35;
+  color: var(--color-text-secondary);
+}
+
+.lockButtons {
+  position: absolute;
+  left: 22px;
+  right: 22px;
+  bottom: 24px;
+  z-index: 1;
+  display: flex;
+  justify-content: space-between;
+}
+
+.round {
+  width: 38px;
+  height: 38px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: rgba(26, 26, 24, 0.28);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  color: #F7F5F2;
+}
+
+/* ── PACK, opened ────────────────────────────── */
+.app {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  background: var(--color-bg-primary);
+  animation: openApp 0.38s cubic-bezier(0.2, 0.8, 0.3, 1);
+}
+
+@keyframes openApp {
+  from { opacity: 0; transform: scale(0.9) translateY(30px); border-radius: 20px; }
+  to { opacity: 1; transform: none; }
+}
+
+.appHead {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 16px 8px;
+  border-bottom: 0.5px solid var(--color-border-light);
+  font-size: 10px;
+  font-weight: 500;
+  letter-spacing: var(--tracking-wider);
+  text-transform: uppercase;
+  color: var(--color-text-secondary);
+}
+
+.appHead img {
+  width: 18px;
+  height: 18px;
+}
+
+.appBody {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 16px 14px;
+  /* Scrolled by the film only */
+  overflow: hidden;
+}
+
+/* Nothing in the list shrinks; it scrolls instead. On a phone the two .col
+   wrappers are display: contents, so their children are the real list items. */
+.appBody > *,
+.col > * {
+  flex-shrink: 0;
+}
+
+/* The look on her, at the 4:5 shape looks are made in */
+.look {
+  aspect-ratio: 4 / 5;
+  background: var(--color-bg-secondary);
+  overflow: hidden;
+}
+
+.look img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.hey {
+  font-family: var(--font-display);
+  font-size: 24px;
+  line-height: 1.05;
+}
+
+.message {
+  font-size: 11px;
+  line-height: 1.45;
+  color: var(--color-text-secondary);
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.chips span {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  border: 0.5px solid var(--color-border-medium);
+  font-size: 9.5px;
+}
+
+/* Each piece, with why it's in the look */
+.pieces {
+  list-style: none;
+  margin: 2px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.pieces li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 5px 0;
+  border-top: 0.5px solid var(--color-border-light);
+  transition: opacity 0.35s ease, transform 0.35s ease;
+}
+
+.pieceOut {
+  opacity: 0;
+  transform: translateY(6px);
+}
+
+.pieceIn {
+  opacity: 1;
+  transform: none;
+}
+
+.thumb {
+  width: 40px;
+  height: 40px;
+  flex-shrink: 0;
+  background: var(--color-bg-secondary);
+}
+
+.thumb img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  padding: 3px;
+  box-sizing: border-box;
+}
+
+.pieceText {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.pieceName {
+  font-size: 10.5px;
+  font-weight: 500;
+}
+
+.why {
+  font-family: var(--font-display);
+  font-style: italic;
+  font-size: 12.5px;
+  line-height: 1.2;
+  color: var(--color-text-secondary);
+}
+
+.buttons {
+  display: flex;
+  gap: 6px;
+  margin-top: 4px;
+}
+
+/* The buttons come in once every piece is laid out */
+.buttons {
+  transition: opacity 0.35s ease;
+}
+
+.buttonsWaiting {
+  opacity: 0;
+}
+
+.btn,
+.btnDark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 7px 11px;
+  border: 0.5px solid var(--color-text-primary);
+  font-size: 8.5px;
+  letter-spacing: var(--tracking-wider);
+  text-transform: uppercase;
+  white-space: nowrap;
+  transition: transform 0.12s;
+}
+
+.btnDark {
+  background: var(--color-text-primary);
+  color: var(--color-text-inverse);
+}
+
+.pressed {
+  transform: scale(0.94);
+}
+
+
+/* On a phone the two columns are just one list */
+.col {
+  display: contents;
+}
+
+.piecesLabel {
+  margin-top: 6px;
+  font-size: 9px;
+  font-weight: 500;
+  letter-spacing: var(--tracking-wider);
+  text-transform: uppercase;
+  color: var(--color-text-tertiary);
+}
+
+/* The wide screen crops the wallpaper's sides; keep its calmer top in view */
+.duo .wallpaper {
+  object-position: center 20%;
+}
+
+.duo .date,
+.duo .clock {
+  align-self: flex-start;
+  margin-left: 30px;
+  text-align: left;
+}
+
+.duo .date {
+  margin-top: 56px;
+}
+
+.duo .clock {
+  font-size: 84px;
+}
+
+.duo .notice {
+  left: auto;
+  right: 14px;
+  width: 236px;
+  bottom: 84px;
+}
+
+.duo .appHead {
+  padding-left: 22px;
+}
+
+.duo .appBody {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0;
+  padding: 0;
+}
+
+.duo .col {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 0;
+  padding: 14px 22px 14px;
+}
+
+.duo .look {
+  flex: 1;
+  min-height: 0;
+  aspect-ratio: auto;
+}
+
+.duo .look img {
+  object-position: center top;
+}
+
+.duo .piecesLabel {
+  margin-top: 4px;
+}
+
+.duo .thumb {
+  width: 46px;
+  height: 46px;
+}
+
+.duo .pieces li {
+  padding: 7px 0;
+}
+
+.duo .why {
+  font-size: 13.5px;
+}
+
+.duo .buttons {
+  margin-top: auto;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lock,
+  .wallpaper,
+  .notice,
+  .pieces li {
+    transition: none;
+  }
+
+  .app {
+    animation: none;
+  }
+}

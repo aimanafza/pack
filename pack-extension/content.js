@@ -203,65 +203,46 @@
 
     const btn = document.createElement('div')
     btn.id = 'pack-float-btn'
+    btn.setAttribute('role', 'button')
+    btn.setAttribute('aria-label', 'Check this with PACK')
 
-    // 2×2 dot grid — matches Phia's badge accent
-    const dotGrid = `
-      <div style="
-        display: grid;
-        grid-template-columns: 3px 3px;
-        grid-template-rows: 3px 3px;
-        gap: 2.5px;
-        opacity: 0.55;
-      ">
-        <div style="width:3px;height:3px;background:#f7f5f2;border-radius:50%"></div>
-        <div style="width:3px;height:3px;background:#f7f5f2;border-radius:50%"></div>
-        <div style="width:3px;height:3px;background:#f7f5f2;border-radius:50%"></div>
-        <div style="width:3px;height:3px;background:#f7f5f2;border-radius:50%"></div>
-      </div>
-    `
-
+    // Just the PACK mark, no box: ink on light pages, cream when the system is in dark mode.
+    // A soft halo in the opposite colour keeps it readable over product photos.
+    const darkScheme = window.matchMedia?.('(prefers-color-scheme: dark)')
     btn.innerHTML = `
       <div style="
         position: fixed;
         bottom: 80px;
         right: 16px;
-        width: 48px;
-        height: 48px;
-        background: #1a1a1a;
-        border-radius: 12px;
-        display: flex;
-        flex-direction: row;
-        align-items: center;
-        justify-content: center;
-        gap: 5px;
+        width: 36px;
+        height: 36px;
         cursor: pointer;
         z-index: 999999;
-        box-shadow: 0 2px 16px rgba(0,0,0,0.18);
         user-select: none;
-        transition: transform 0.15s ease, box-shadow 0.15s ease;
+        transition: transform 0.15s ease;
       ">
-        <span style="
-          font-family: 'Cormorant Garamond', Georgia, serif;
-          font-size: 20px;
-          font-style: italic;
-          font-weight: 400;
-          color: #f7f5f2;
-          line-height: 1;
-          letter-spacing: -0.01em;
-        ">p</span>
-        ${dotGrid}
+        <img alt="" width="36" height="36" style="
+          display: block;
+          width: 36px;
+          height: 36px;
+          pointer-events: none;
+        ">
       </div>
     `
 
     const inner = btn.firstElementChild
-    inner.addEventListener('mouseenter', () => {
-      inner.style.transform = 'scale(1.07)'
-      inner.style.boxShadow = '0 4px 24px rgba(0,0,0,0.26)'
-    })
-    inner.addEventListener('mouseleave', () => {
-      inner.style.transform = 'scale(1)'
-      inner.style.boxShadow = '0 2px 16px rgba(0,0,0,0.18)'
-    })
+    const mark = inner.querySelector('img')
+    const paintMark = () => {
+      const dark = !!darkScheme?.matches
+      mark.src = chrome.runtime.getURL(dark ? 'icons/mark-cream.png' : 'icons/mark-ink.png')
+      mark.style.filter = dark
+        ? 'drop-shadow(0 0 1.5px rgba(26,26,24,0.9))'
+        : 'drop-shadow(0 0 1.5px rgba(255,255,255,0.95))'
+    }
+    paintMark()
+    darkScheme?.addEventListener?.('change', paintMark)
+    inner.addEventListener('mouseenter', () => { inner.style.transform = 'scale(1.07)' })
+    inner.addEventListener('mouseleave', () => { inner.style.transform = 'scale(1)' })
 
     btn.addEventListener('click', () => {
       chrome.runtime.sendMessage({ type: 'OPEN_PANEL' })
@@ -297,4 +278,16 @@
 
   if (document.readyState === 'complete') start()
   else window.addEventListener('load', start)
+
+  // ── Toolbar icon colour ──────────────────────────────────────────────────
+  // Chrome can't swap an extension's toolbar icon for dark mode by itself, and
+  // the service worker can't see the colour scheme, so pages report it
+  const schemeQuery = window.matchMedia?.('(prefers-color-scheme: dark)')
+  const reportScheme = () => {
+    try {
+      chrome.runtime.sendMessage({ type: 'COLOR_SCHEME', dark: !!schemeQuery?.matches })
+    } catch { /* extension was reloaded; this page's script is stale */ }
+  }
+  reportScheme()
+  schemeQuery?.addEventListener?.('change', reportScheme)
 })()
