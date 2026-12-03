@@ -1,0 +1,94 @@
+/* People seen from above on the white floor around the waitlist. Every position is a
+   share of the space that's actually free, so the scene re-fits on every resize. */
+
+.scene {
+  /* Half the width of the text column in the middle. People stay outside it. */
+  --half: min(330px, 28vw);
+  /* How tall one person stands: smaller windows, smaller people */
+  --h: clamp(130px, 12.5vw, 220px);
+
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  /* Everyone keeps clear of the section's edges, so the floor reads as endless */
+  --gutter: clamp(24px, 3vw, 56px);
+  /* The widest person is about three quarters as wide as they are tall */
+  --w: calc(var(--h) * 0.75);
+}
+
+.person {
+  position: absolute;
+  height: var(--h);
+  width: auto;
+  user-select: none;
+  /* `y` maps onto the room between the top and bottom margins, after the person's
+     own height, so nobody ever touches an edge */
+  top: calc(var(--gutter) + (100% - var(--h) - 2 * var(--gutter)) * var(--t));
+}
+
+/* Walking the other way */
+.flip {
+  scale: -1 1;
+}
+
+/* The strip beside the text: x = 0 sits on the outer margin, x = 1 next to the text */
+.side_l {
+  left: calc(var(--gutter) + var(--x) * (50% - var(--half) - var(--gutter) - var(--w)));
+}
+
+.side_r {
+  right: calc(var(--gutter) + var(--x) * (50% - var(--half) - var(--gutter) - var(--w)));
+}
+
+/* Above or below the text, spread across the text column's width */
+.side_c {
+  left: calc(50% + var(--dx) * var(--half));
+  translate: -50% 0;
+}
+
+/* The outer third column needs room; smaller laptops show two */
+@media (max-width: 1399px) {
+  .wideOnly {
+    display: none;
+  }
+
+  .side_l {
+    left: calc(var(--gutter) + var(--xn) * (50% - var(--half) - var(--gutter) - var(--w)));
+  }
+
+  .side_r {
+    right: calc(var(--gutter) + var(--xn) * (50% - var(--half) - var(--gutter) - var(--w)));
+  }
+}
+
+/* ── Phones and small tablets: bands above and below the text ── */
+@media (max-width: 899px) {
+  .scene {
+    --h: clamp(104px, 28vw, 150px);
+    /* Must match the waitlist section's top and bottom padding */
+    --band-top: 300px;
+    --band-bottom: 320px;
+  }
+
+  .phoneHidden {
+    display: none;
+  }
+
+  .side_l,
+  .side_r,
+  .side_c {
+    right: auto;
+    left: var(--px);
+    translate: -50% 0;
+  }
+
+  .phone_top {
+    top: calc(12px + (var(--band-top) - var(--h) - 24px) * var(--pt));
+  }
+
+  .phone_bottom {
+    top: auto;
+    bottom: calc(12px + (var(--band-bottom) - var(--h) - 24px) * (1 - var(--pt)));
+  }
+}

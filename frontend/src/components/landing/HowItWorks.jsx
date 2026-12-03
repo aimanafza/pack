@@ -5,8 +5,7 @@ import WardrobeDemo from './WardrobeDemo.jsx'
 import CheckDemo from './CheckDemo.jsx'
 import DailyDemo from './DailyDemo.jsx'
 import TripDemo from './TripDemo.jsx'
-import useHoldUntilPlayed from './useHoldUntilPlayed.js'
-import HoldNote from './HoldNote.jsx'
+import WhyPack from './WhyPack.jsx'
 import styles from './HowItWorks.module.css'
 
 // Set once the extension is live on the Chrome Web Store (Vercel env var)
@@ -45,12 +44,6 @@ const FEATURES = [
 ]
 
 
-const PRINCIPLES = [
-  { num: '01', head: 'Know what you own.', body: 'Every piece in one place, so nothing gets bought twice or forgotten at the back.' },
-  { num: '02', head: 'See it before you buy it.', body: 'Check a piece against your wardrobe before checkout, not after the return window.' },
-  { num: '03', head: 'Wear it more.', body: 'Fewer, better pieces, styled more ways. That is the whole idea.' },
-]
-
 function ChromeLogo() {
   return (
     <svg width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden="true">
@@ -65,33 +58,25 @@ function ChromeLogo() {
 }
 
 // Small, quiet mockups of the real screens, one per feature
-function Mock({ kind, active, onPlayed }) {
+function Mock({ kind, active }) {
   if (kind === 'check') {
     // A purchase check on his Shop page: the result, the jacket on him, and a pass
-    return <CheckDemo active={active} onPlayed={onPlayed} />
+    return <CheckDemo active={active} />
   }
   if (kind === 'daily') {
     // A morning notification opens onto the day's planned look
-    return <DailyDemo active={active} onPlayed={onPlayed} />
+    return <DailyDemo active={active} />
   }
   if (kind === 'trips') {
     // A two-day trip planned from an itinerary, reviewed, restyled and packed
-    return <TripDemo active={active} onPlayed={onPlayed} />
+    return <TripDemo active={active} />
   }
   // The wardrobe filling itself in while PACK learns the style
-  return <WardrobeDemo active={active} onPlayed={onPlayed} />
+  return <WardrobeDemo active={active} />
 }
 
 // One feature: its demo beside its copy
-// Roughly how long each film takes to play through once, for the phone hold line
-const FILM_LENGTH = { check: 23000, daily: 31000, trips: 53000, wardrobe: 19000 }
-
 function FeaturePanel({ feature, active, panelRef }) {
-  const mockRef = useRef(null)
-  const [played, setPlayed] = useState(false)
-  const film = FILM_LENGTH[feature.key]
-  // Phones: the page waits here until this feature's film has played once
-  const holding = useHoldUntilPlayed(mockRef, played || !film)
   return (
     <div
       ref={panelRef}
@@ -101,9 +86,8 @@ function FeaturePanel({ feature, active, panelRef }) {
       id={`panel-${feature.key}`}
       aria-labelledby={`tab-${feature.key}`}
     >
-      <div ref={mockRef}>
-        <Mock kind={feature.key} active={active} onPlayed={() => setPlayed(true)} />
-        {film && <HoldNote holding={holding} played={played} duration={film} />}
+      <div>
+        <Mock kind={feature.key} active={active} />
       </div>
       <div className={styles.panelText}>
         <p className={styles.label}>{feature.label}</p>
@@ -282,19 +266,7 @@ export default function HowItWorks() {
       </section>
 
       {/* Why: the case for shopping with intention */}
-      <section className={styles.principles} aria-labelledby="why-title">
-        <p className={styles.label}>Why PACK</p>
-        <h2 id="why-title" className={styles.display}>Buy less. <em>Buy what works.</em></h2>
-        <ol className={styles.principleList}>
-          {PRINCIPLES.map((p) => (
-            <li key={p.num}>
-              <span className={styles.principleNum}>{p.num}</span>
-              <h3 className={styles.principleHead}>{p.head}</h3>
-              <p className={styles.principleBody}>{p.body}</p>
-            </li>
-          ))}
-        </ol>
-      </section>
+      <WhyPack />
     </>
   )
 }

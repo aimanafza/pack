@@ -8,8 +8,7 @@ import styles from './CheckDemo.module.css'
 // check lands on his Shop page, he opens it (scores, verdict, the jacket on him with
 // his own clothes), sees his overshirt already does the job, and passes. The screens
 // and copy follow pages/ShopPage (Your purchase checks) and ShoppingAnalysisPage.
-// Plays on repeat while `active`; `onPlayed` fires after the first full pass.
-// Nothing in it is clickable.
+// Plays on repeat while `active`. Nothing in it is clickable.
 
 const ITEM = (name) => `/landing/items/${name}.webp`
 const LOOK = (name) => `/landing/looks/${name}.webp`
@@ -52,11 +51,9 @@ const LOOKS = [
   },
 ]
 
-export default function CheckDemo({ active = true, onPlayed }) {
+export default function CheckDemo({ active = true }) {
   const wide = useWide()
   const scrollRef = useRef(null)
-  const onPlayedRef = useRef(onPlayed)
-  onPlayedRef.current = onPlayed
 
   const [scene, setScene] = useState('list') // list | result
   const [arrived, setArrived] = useState(false) // the new check is on the list
@@ -68,7 +65,6 @@ export default function CheckDemo({ active = true, onPlayed }) {
   useEffect(() => {
     if (prefersReducedMotion()) {
       setScene('result'); setArrived(true); setBars(true); setDressed(LOOKS.length)
-      onPlayedRef.current?.()
       return undefined
     }
     if (!active) return undefined
@@ -105,10 +101,8 @@ export default function CheckDemo({ active = true, onPlayed }) {
     }
 
     async function loop() {
-      let first = true
       while (alive) {
         await once()
-        if (alive && first) { first = false; onPlayedRef.current?.() }
       }
     }
     loop()

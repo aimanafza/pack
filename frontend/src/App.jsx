@@ -5,6 +5,9 @@ import ScrollToTop from './components/ScrollToTop.jsx'
 
 import LandingPage from './pages/LandingPage.jsx'
 import PrivacyPage from './pages/PrivacyPage.jsx'
+import TermsPage from './pages/TermsPage.jsx'
+import HowPackEarnsPage from './pages/HowPackEarnsPage.jsx'
+import ContactPage from './pages/ContactPage.jsx'
 import AuthPage from './pages/AuthPage.jsx'
 import OnboardingPage from './pages/OnboardingPage.jsx'
 import DashboardPage from './pages/DashboardPage.jsx'
@@ -54,6 +57,9 @@ export default function App() {
         <Route path="/register" element={<RegisterPage />} />
         <Route path="/auth" element={<AuthPage />} />
         <Route path="/privacy" element={<PrivacyPage />} />
+        <Route path="/terms" element={<TermsPage />} />
+        <Route path="/how-pack-earns" element={<HowPackEarnsPage />} />
+        <Route path="/contact" element={<ContactPage />} />
         {/* Onboarding: full screen, no sidebar, private */}
         <Route
           path="/onboarding"

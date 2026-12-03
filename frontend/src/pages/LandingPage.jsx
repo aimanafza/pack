@@ -1,10 +1,13 @@
 import { useEffect } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { useNavigate } from 'react-router-dom'
 import useStore from '../store/index.js'
 import WaitlistForm from '../components/landing/WaitlistForm.jsx'
 import WaitlistBar from '../components/landing/WaitlistBar.jsx'
 import MonthInReview from '../components/landing/MonthInReview.jsx'
 import HowItWorks from '../components/landing/HowItWorks.jsx'
+import WaitlistScene from '../components/landing/WaitlistScene.jsx'
+import SiteNav from '../components/site/SiteNav.jsx'
+import SiteFooter from '../components/site/SiteFooter.jsx'
 import styles from './LandingPage.module.css'
 
 export default function LandingPage() {
@@ -21,10 +24,7 @@ export default function LandingPage() {
 
       {/* The nav floats over the hero, so both sit in one box below the bar */}
       <div className={styles.top}>
-        <nav className={styles.nav}>
-          <span className={styles.wordmark}>pack</span>
-          <Link to="/auth" className={styles.navSignIn}>Sign in</Link>
-        </nav>
+        <SiteNav floating />
 
         {/* Section 1, Hero: the month in review sheet */}
         <section className={styles.hero}>
@@ -35,17 +35,16 @@ export default function LandingPage() {
       {/* What PACK is: the extension first, every feature, and why */}
       <HowItWorks />
 
-      {/* Section 4 — Bottom CTA */}
+      {/* The waitlist, with people seen from above walking past around it */}
       <section id="waitlist" className={styles.bottomCta}>
-        <h2 className={styles.bottomHeadline}>Every trip deserves the right wardrobe.</h2>
-        <WaitlistForm />
+        <WaitlistScene />
+        <div className={styles.bottomCopy}>
+          <h2 className={styles.bottomHeadline}>Every day deserves the right wardrobe.</h2>
+          <WaitlistForm />
+        </div>
       </section>
 
-      <footer className={styles.footer}>
-        <p className={styles.footerText}>
-          © 2026 PACK · <Link to="/privacy" className={styles.footerLink}>Privacy</Link>
-        </p>
-      </footer>
+      <SiteFooter />
     </div>
   )
 }

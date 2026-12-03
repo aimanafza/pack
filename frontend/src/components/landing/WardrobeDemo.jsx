@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import PhoneFrame, { AppNav, HomeBar, StatusBar, useWide } from './PhoneFrame.jsx'
 import styles from './WardrobeDemo.module.css'
 
@@ -74,11 +74,9 @@ function dnaAfter(count) {
   return dna
 }
 
-export default function WardrobeDemo({ active = true, onPlayed }) {
+export default function WardrobeDemo({ active = true }) {
   // Desktop shows the foldable: the closet on one screen, the style DNA on the other
   const wide = useWide()
-  const onPlayedRef = useRef(onPlayed)
-  onPlayedRef.current = onPlayed
   const [added, setAdded] = useState(0) // pieces fully added and learned from
   const [reading, setReading] = useState(null) // index of the piece being read, or null
   const [status, setStatus] = useState('')
@@ -88,7 +86,6 @@ export default function WardrobeDemo({ active = true, onPlayed }) {
     if (prefersReducedMotion()) {
       setAdded(ADDS.length)
       setStatus(ADDS[ADDS.length - 1].read)
-      onPlayedRef.current?.()
       return undefined
     }
     // Plays only while its section is the one on screen
@@ -114,8 +111,6 @@ export default function WardrobeDemo({ active = true, onPlayed }) {
           setStatus(ADDS[i].read)
           await wait(1500); if (!alive) return
         }
-        // Every piece is in: it has played through once
-        onPlayedRef.current?.()
         await wait(3200)
       }
     }

@@ -8,8 +8,8 @@ import styles from './TripDemo.module.css'
 // uploaded), the stylist builds the looks, each day is approved or passed (day two
 // keeps four pieces and swaps one), then packing mode. The screens and copy follow
 // pages/NewTripPage, SwipeReviewPage and PackingPage, and it ends on the trip at a
-// glance. It plays on an iPhone (the foldable, opened flat, on desktop). Plays on repeat while `active`;
-// `onPlayed` fires after the first full pass. Nothing in it is clickable.
+// glance. It plays on an iPhone (the foldable, opened flat, on desktop). Plays on repeat while `active`.
+// Nothing in it is clickable.
 //
 // Note: reading an itinerary PDF is shown here but isn't built in the app yet.
 
@@ -49,15 +49,13 @@ const TRIP_DAYS = [
   { day: 'Day 2 · Brunch, flight home', weather: '8° · Cloudy', look: LOOK('nyc_day2_swap'), why: 'The coat covers the gown on the way home, and loafers keep brunch polished.' },
 ]
 
-export default function TripDemo({ active = true, onPlayed }) {
+export default function TripDemo({ active = true }) {
   const wide = useWide()
   const formRef = useRef(null)
   // The review screen's look-and-pieces area; on phones it scrolls, like Style your day
   const splitRef = useRef(null)
   // Packing mode's checklist; it follows each item as it's ticked when it can't show them all
   const checklistRef = useRef(null)
-  const onPlayedRef = useRef(onPlayed)
-  onPlayedRef.current = onPlayed
 
   // form | loading | day1 | day2 | done | pack | trip
   const [scene, setScene] = useState('form')
@@ -75,7 +73,6 @@ export default function TripDemo({ active = true, onPlayed }) {
   useEffect(() => {
     if (prefersReducedMotion()) {
       setScene('trip'); setPacked(PACKED.length)
-      onPlayedRef.current?.()
       return undefined
     }
     if (!active) return undefined
@@ -173,10 +170,8 @@ export default function TripDemo({ active = true, onPlayed }) {
     }
 
     async function loop() {
-      let first = true
       while (alive) {
         await once()
-        if (alive && first) { first = false; onPlayedRef.current?.() }
       }
     }
     loop()
