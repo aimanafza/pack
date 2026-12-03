@@ -10,6 +10,7 @@ from app.models.user import User
 from app.models.item import WardrobeItem
 from app.models.trip import Trip, ReservedItem, BagEntry, PackingItem, DesignRationale, Outfit, AnchorItem
 from app.api.deps import get_current_user
+from app.api.errors import friendly_error
 from app.services.claude_service import (
     generate_restyle_outfit,
     generate_single_outfit_image,
@@ -225,7 +226,7 @@ async def restyle_outfit(
             approved_item_ids=approved_item_ids,
         )
     except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Restyle error: {str(e)}")
+        raise friendly_error("Restyle", "That restyle didn't come through. Try again in a minute.") from e
 
     # Build PackingItems from Claude's response
     def make_item(raw_item: dict) -> Optional[PackingItem]:
