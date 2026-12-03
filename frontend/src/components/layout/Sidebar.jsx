@@ -1,5 +1,5 @@
 import { useEffect } from 'react'
-import { NavLink } from 'react-router-dom'
+import { Link, NavLink } from 'react-router-dom'
 import useStore from '../../store/index.js'
 import { useAuth } from '../../hooks/useAuth.js'
 import api from '../../utils/api.js'
@@ -76,7 +76,7 @@ export default function Sidebar() {
 
   return (
     <aside className={styles.sidebar}>
-      <p className={styles.wordmark}>pack</p>
+      <Link to="/" className={styles.wordmark} aria-label="PACK home">pack</Link>
 
       <nav className={styles.nav}>
         {navItems.map(({ to, label, Icon }) => (

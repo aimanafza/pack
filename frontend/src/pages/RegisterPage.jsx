@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { useNavigate, useSearchParams } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import api from '../utils/api.js'
 import useStore from '../store/index.js'
 import styles from './RegisterPage.module.css'
@@ -51,7 +51,7 @@ export default function RegisterPage() {
   return (
     <div className={styles.page}>
       <nav className={styles.nav}>
-        <span className={styles.wordmark}>pack</span>
+        <Link to="/" className={styles.wordmark} aria-label="PACK home">pack</Link>
       </nav>
 
       <main className={styles.main}>

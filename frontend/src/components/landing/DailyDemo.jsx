@@ -7,8 +7,8 @@ import styles from './DailyDemo.module.css'
 // wide, on desktop; a regular iPhone on phones). A PACK notification lands
 // on the lock screen, it opens into the app, and the day's look is already planned
 // around the calendar and the weather: first on her, then each piece with its
-// reason. Two mornings play one after the other, on repeat, while `active`, and
-// `onPlayed` fires once both have played. Nothing in it is clickable.
+// reason. Two mornings play one after the other, on repeat, while `active`.
+// Nothing in it is clickable.
 
 const ITEM = (name) => `/landing/items/${name}.webp`
 
@@ -49,10 +49,8 @@ const STORIES = [
 
 
 
-export default function DailyDemo({ active = true, onPlayed }) {
+export default function DailyDemo({ active = true }) {
   const bodyRef = useRef(null)
-  const onPlayedRef = useRef(onPlayed)
-  onPlayedRef.current = onPlayed
   // Desktop shows a foldable opened flat: the look on one half, the pieces on the other
   const wide = useWide()
   const wideRef = useRef(wide)
@@ -69,7 +67,6 @@ export default function DailyDemo({ active = true, onPlayed }) {
     if (prefersReducedMotion()) {
       setScene('app')
       setShown(STORIES[0].pieces.length)
-      onPlayedRef.current?.()
       return undefined
     }
     if (!active) return undefined
@@ -110,7 +107,6 @@ export default function DailyDemo({ active = true, onPlayed }) {
         setScene('closing')
         await wait(500); if (!alive) return
         s = (s + 1) % STORIES.length
-        if (s === 0) onPlayedRef.current?.()
       }
     }
     loop()

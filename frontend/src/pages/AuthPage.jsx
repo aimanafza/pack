@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Navigate } from 'react-router-dom'
+import { Link, Navigate } from 'react-router-dom'
 import useStore from '../store/index.js'
 import LoginForm from '../components/auth/LoginForm.jsx'
 import ForgotPasswordForm from '../components/auth/ForgotPasswordForm.jsx'
@@ -15,7 +15,7 @@ export default function AuthPage() {
   return (
     <div className={styles.page}>
       <div className={styles.left}>
-        <p className={styles.wordmark}>pack</p>
+        <Link to="/" className={styles.wordmark} aria-label="PACK home">pack</Link>
         <p className={styles.tagline}>Your personal stylist, in your pocket.</p>
       </div>
 

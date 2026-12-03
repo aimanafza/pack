@@ -1,8 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { glide, prefersReducedMotion } from './film.js'
 import styles from './ExtensionDemo.module.css'
-import useHoldUntilPlayed from './useHoldUntilPlayed.js'
-import HoldNote from './HoldNote.jsx'
 
 // A copy of the PACK Chrome extension on a real product, built in HTML so it stays
 // sharp at any size. It's a film, not a control: nothing in it can be clicked. While
@@ -85,9 +83,6 @@ export default function ExtensionDemo() {
   const [answered, setAnswered] = useState(false)
   const [dressed, setDressed] = useState([])
   const [cursor, setCursor] = useState({ x: 0, y: 0, shown: false, pressed: false })
-  // Phones: hold the page here until the film has played through once
-  const [played, setPlayed] = useState(false)
-  const holding = useHoldUntilPlayed(rootRef, played)
 
   useEffect(() => {
     const wait = (ms) => new Promise((r) => setTimeout(r, ms))
@@ -99,7 +94,6 @@ export default function ExtensionDemo() {
       setPanelOpen(true)
       setView('results')
       setBarsFilled(true)
-      setPlayed(true)
       return undefined
     }
 
@@ -200,7 +194,6 @@ export default function ExtensionDemo() {
     async function loop(alive) {
       while (alive()) {
         await playOnce(alive)
-        if (alive()) setPlayed(true)
       }
     }
 
@@ -423,7 +416,6 @@ export default function ExtensionDemo() {
       <figcaption className={styles.caption}>
         A real check: one dress, scored against a real wardrobe, then styled on its owner&apos;s avatar.
       </figcaption>
-      <HoldNote holding={holding} played={played} duration={31000} />
     </figure>
   )
 }

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import useStore from '../store/index.js'
 import api from '../utils/api.js'
 import styles from './ExtensionLoginPage.module.css'
@@ -81,7 +81,7 @@ export default function ExtensionLoginPage() {
     return (
       <div className={styles.page}>
         <div className={styles.card}>
-          <p className={styles.logo}>pack</p>
+          <Link to="/" className={styles.logo} aria-label="PACK home">pack</Link>
           <h1 className={styles.headline}>Extension connected.</h1>
           <p className={styles.body}>
             Your PACK account is now linked to the browser extension.
@@ -116,7 +116,7 @@ export default function ExtensionLoginPage() {
   return (
     <div className={styles.page}>
       <div className={styles.card}>
-        <p className={styles.logo}>pack</p>
+        <Link to="/" className={styles.logo} aria-label="PACK home">pack</Link>
         <h1 className={styles.headline}>Connect the extension.</h1>
         <p className={styles.body}>
           Sign in to link your PACK wardrobe to the browser extension.
