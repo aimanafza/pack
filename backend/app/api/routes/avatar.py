@@ -6,6 +6,7 @@ from app.models.user import User, Avatar, AvatarAppearance, AvatarFitProfile, Av
 from app.api.deps import get_current_user
 from app.services.cloudinary_service import upload_avatar_ref, upload_avatar_permanent
 from app.services.claude_service import analyse_avatar_photos, generate_avatar_prompt, run_fal_generation
+from app.api.errors import friendly_error
 
 router = APIRouter()
 
@@ -25,7 +26,7 @@ async def analyse_avatar(
                 result = await upload_avatar_ref(data, str(current_user.id), slot)
                 photo_urls.append(result["url"])
             except Exception as e:
-                raise HTTPException(status_code=500, detail=f"Photo upload failed: {str(e)}")
+                raise friendly_error("Avatar photo upload", "Your photo didn't upload. Check your connection and try again.") from e
 
     if not photo_urls:
         raise HTTPException(status_code=400, detail="At least one photo is required.")
@@ -33,7 +34,7 @@ async def analyse_avatar(
     try:
         analysis = await analyse_avatar_photos(photo_urls)
     except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Photo analysis failed: {str(e)}")
+        raise friendly_error("Avatar photo analysis", "PACK couldn't read your photos just now. Try again in a minute.") from e
 
     return {
         "success": True,
@@ -79,12 +80,12 @@ async def generate_avatar(
     try:
         prompt = await generate_avatar_prompt(body.model_dump())
     except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Prompt generation failed: {str(e)}")
+        raise friendly_error("Avatar prompt", "Your avatar didn't come through this time. Try again in a minute.") from e
 
     try:
         variation_urls = await run_fal_generation(prompt, body.photo_urls)
     except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Image generation failed: {str(e)}")
+        raise friendly_error("Avatar image", "Your avatar didn't come through this time. Try again in a minute.") from e
 
     return {
         "success": True,
@@ -113,7 +114,7 @@ async def save_avatar(
     try:
         permanent = await upload_avatar_permanent(body.chosen_url, str(current_user.id))
     except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Failed to save avatar image: {str(e)}")
+        raise friendly_error("Avatar save", "Your avatar didn't save. Try again in a minute.") from e
 
     a = body.appearance
     f = body.fit_profile

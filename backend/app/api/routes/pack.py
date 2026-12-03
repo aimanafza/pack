@@ -8,6 +8,7 @@ from app.models.item import WardrobeItem
 from app.models.trip import Trip, PackingList, Outfit, PackingItem, DesignRationale
 from app.api.deps import get_current_user
 from app.services.claude_service import generate_packing_list
+from app.api.errors import friendly_error
 from datetime import datetime
 
 router = APIRouter()
@@ -69,7 +70,7 @@ async def suggest_packing_list(
     try:
         raw = await generate_packing_list(trip, wardrobe, preferences=preferences, style_dna=style_dna)
     except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Stylist error: {str(e)}")
+        raise friendly_error("Packing list", "Your packing list didn't come together just now. Try again in a minute.") from e
 
     # ── Build validated outfit list ────────────────────────────────────────
 

@@ -7,6 +7,7 @@ from app.models.user import User, StyleDNA
 from app.models.item import WardrobeItem
 from app.api.deps import get_current_user
 from app.services.claude_service import analyze_style_dna, maybe_start_carpet, CATEGORY_LABELS
+from app.api.errors import friendly_error
 
 router = APIRouter()
 limiter = Limiter(key_func=get_remote_address)
@@ -35,7 +36,7 @@ async def analyze_style(
     try:
         result = await analyze_style_dna(wardrobe)
     except Exception as exc:
-        raise HTTPException(status_code=500, detail=str(exc))
+        raise friendly_error("Style DNA", "PACK couldn't read your style just now. Try again in a minute.") from exc
 
     breakdown: dict[str, int] = {}
     for item in wardrobe:

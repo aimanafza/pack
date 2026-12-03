@@ -14,6 +14,7 @@ from app.models.item import WardrobeItem
 from app.models.daily import DailyLook, DailyOutfit, TweakMessage, WornHistoryEntry
 from app.services.weather_service import get_current_weather, get_forecast
 from app.services.claude_service import generate_daily_outfits, refine_daily_outfit
+from app.api.errors import friendly_error
 
 limiter = Limiter(key_func=get_remote_address)
 
@@ -186,7 +187,7 @@ async def _style_look(body: "GenerateRequest", current_user: User) -> DailyLook:
             style_dna=style_dna,
         )
     except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Stylist error: {str(e)}")
+        raise friendly_error("Daily look", "Your stylist couldn't put today's look together just now. Try again in a minute.") from e
 
     raw_outfits = result.get("outfits", [])
     by_id = {str(item.id): item for item in wardrobe}
