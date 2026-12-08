@@ -5,6 +5,7 @@ from datetime import datetime, timedelta
 import random
 import string
 from app.models.user import User, UserPreferences
+from app.models.item import WardrobeItem
 from app.models.waitlist import WaitlistEntry
 from app.core.security import hash_password, password_problem, verify_password
 from app.services.auth_service import create_access_token
@@ -37,13 +38,24 @@ class ResetPasswordBody(BaseModel):
     new_password: str
 
 
-# Everyone who signed up before the new onboarding existed counts as onboarded,
-# so existing members are never sent through it.
+# Accounts made before the new onboarding existed have no onboarded_at. Those that
+# have already been used (pieces in the wardrobe, or an avatar) count as finished and
+# are marked so once; those that haven't still see onboarding, on every device.
 ONBOARDING_LAUNCH = datetime(2026, 12, 8)
+ONBOARDING_STEPS = ("welcome", "wardrobe", "tour", "avatar")
+
+
+async def _settle_onboarding(user: User) -> None:
+    if user.onboarded_at is not None or user.created_at >= ONBOARDING_LAUNCH:
+        return
+    has_avatar = bool(user.avatar and user.avatar.base_url)
+    has_pieces = has_avatar or await WardrobeItem.find(WardrobeItem.user_id == user.id).count() > 0
+    if has_pieces:
+        await user.set({"onboarded_at": user.created_at})
 
 
 def _is_onboarded(user: User) -> bool:
-    return user.onboarded_at is not None or user.created_at < ONBOARDING_LAUNCH
+    return user.onboarded_at is not None
 
 
 def _user_profile(user: User) -> dict:
@@ -60,6 +72,7 @@ def _user_profile(user: User) -> dict:
         "dashboard_carpet_url": user.dashboard_carpet_url,
         "weight_unit": user.weight_unit,
         "onboarded": _is_onboarded(user),
+        "onboarding_step": user.onboarding_step,
     }
 
 
@@ -102,6 +115,7 @@ async def login(body: LoginBody):
     user = await User.find_one(User.email == body.email)
     if not user or not verify_password(body.password, user.password_hash):
         raise HTTPException(status_code=401, detail="Invalid email or password")
+    await _settle_onboarding(user)
     token = create_access_token(str(user.id))
     return {
         "success": True,
@@ -152,6 +166,7 @@ async def reset_password(body: ResetPasswordBody):
 
 @router.get("/me")
 async def me(current_user: User = Depends(get_current_user)):
+    await _settle_onboarding(current_user)
     return {"success": True, "data": _user_profile(current_user), "message": ""}
 
 
@@ -159,8 +174,20 @@ async def me(current_user: User = Depends(get_current_user)):
 async def mark_onboarded(current_user: User = Depends(get_current_user)):
     """Onboarding is finished or skipped: it won't be shown again, on any device."""
     if current_user.onboarded_at is None:
-        await current_user.set({"onboarded_at": datetime.utcnow()})
+        await current_user.set({"onboarded_at": datetime.utcnow(), "onboarding_step": None})
     return {"success": True, "data": _user_profile(current_user), "message": ""}
+
+
+class OnboardingStepBody(BaseModel):
+    step: Literal["welcome", "wardrobe", "tour", "avatar"]
+
+
+@router.patch("/me/onboarding-step")
+async def save_onboarding_step(body: OnboardingStepBody, current_user: User = Depends(get_current_user)):
+    """The step reached, so signing in on another device continues from there."""
+    if current_user.onboarded_at is None:
+        await current_user.set({"onboarding_step": body.step})
+    return {"success": True, "data": {"onboarding_step": body.step}, "message": ""}
 
 
 class WeightUnitBody(BaseModel):

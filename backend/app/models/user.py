@@ -79,6 +79,8 @@ class User(Document):
     created_at: datetime = Field(default_factory=datetime.utcnow)
     # When the person finished (or skipped) onboarding; None while it's still to do
     onboarded_at: Optional[datetime] = None
+    # The onboarding step they last reached, so another device picks up at the same place
+    onboarding_step: Optional[str] = None
     profile_picture: Optional[str] = None
     preferences: UserPreferences = Field(default_factory=UserPreferences)
     style_dna: Optional[StyleDNA] = None

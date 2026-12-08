@@ -1,5 +1,7 @@
-import { BrowserRouter, Routes, Route, Navigate, useParams } from 'react-router-dom'
+import { useEffect, useState } from 'react'
+import { BrowserRouter, Routes, Route, Navigate, useLocation, useParams } from 'react-router-dom'
 import useStore from './store/index.js'
+import api from './utils/api.js'
 import PageWrapper from './components/layout/PageWrapper.jsx'
 import ScrollToTop from './components/ScrollToTop.jsx'
 
@@ -34,9 +36,34 @@ function OldShoppingCheckRedirect() {
   return <Navigate to={`/shop/checks/${analysis_id}`} replace />
 }
 
+// Pages someone can be on while onboarding: the steps themselves, reviewing the photos
+// they added, and building their avatar
+const ONBOARDING_PATHS = ['/onboarding', '/wardrobe/review', '/profile/build-avatar']
+
+// Every signed-in page goes through here. Anyone who hasn't finished onboarding is
+// taken back to it, on any device and however they arrived (signing in, an
+// already-signed-in phone, a password reset), except on the pages onboarding uses.
 function PrivateRoute({ children }) {
   const token = useStore((s) => s.token)
-  return token ? children : <Navigate to="/auth" replace />
+  const user = useStore((s) => s.user)
+  const setUser = useStore((s) => s.setUser)
+  const location = useLocation()
+  const [accountFailed, setAccountFailed] = useState(false)
+
+  useEffect(() => {
+    if (!token || user) return
+    api.get('/api/v1/auth/me')
+      .then(({ data }) => setUser(data.data))
+      // Can't reach the server: show the page rather than a blank screen
+      .catch(() => setAccountFailed(true))
+  }, [token, user, setUser])
+
+  if (!token) return <Navigate to="/auth" replace />
+  if (!user && !accountFailed) return null
+  if (user?.onboarded === false && !ONBOARDING_PATHS.some((p) => location.pathname.startsWith(p))) {
+    return <Navigate to="/onboarding" replace />
+  }
+  return children
 }
 
 // Authenticated pages that use the sidebar layout
