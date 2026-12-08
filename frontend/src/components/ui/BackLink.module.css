@@ -26,4 +26,7 @@
 
 .backLink svg {
   flex-shrink: 0;
+  /* The chevron is drawn 4px in from its box: pull it back so it lines up with the
+     content edge below it, on every page */
+  margin-left: -4px;
 }

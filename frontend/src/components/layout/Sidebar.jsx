@@ -4,6 +4,7 @@ import useStore from '../../store/index.js'
 import { useAuth } from '../../hooks/useAuth.js'
 import api from '../../utils/api.js'
 import styles from './Sidebar.module.css'
+import { profileTabPath, useRememberProfileTab } from '../../utils/tabMemory.js'
 
 function IconDashboard() {
   return (
@@ -66,12 +67,13 @@ export default function Sidebar() {
     }
   }, [token, user, setUser])
 
+  useRememberProfileTab()
   const navItems = [
     { to: '/dashboard', label: 'Dashboard', Icon: IconDashboard },
     { to: '/wardrobe', label: 'Wardrobe', Icon: IconWardrobe },
     { to: '/plan', label: 'Plan', Icon: IconPlan },
     { to: '/shop', label: 'Shop', Icon: IconShop },
-    { to: '/profile', label: 'Profile', Icon: IconProfile },
+    { to: profileTabPath(), label: 'Profile', Icon: IconProfile },
   ]
 
   return (

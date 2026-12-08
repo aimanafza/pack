@@ -14,6 +14,7 @@ import Chevron from '../components/ui/Chevron.jsx'
 import PlanCalendar from '../components/plan/PlanCalendar.jsx'
 import DayPlanSheet from '../components/plan/DayPlanSheet.jsx'
 import { addDays, isoDay, outfitItems, packedShare, parseDay, tripOn } from '../utils/planDays.js'
+import { shortfallText, wardrobeShortfall } from '../utils/wardrobeReady.js'
 import styles from './PlanPage.module.css'
 
 const PLAN_AHEAD_DAYS = 31
@@ -86,6 +87,13 @@ export default function PlanPage() {
   // `auto` is Plan styling the day on its own: the server hands back a look that already
   // exists (or is being styled) instead of paying for a new one
   async function styleDay(iso, auto = false) {
+    // Too few pieces to style from: don't ask the stylist at all
+    const short = wardrobeShortfall(useStore.getState().wardrobe)
+    if (Object.keys(short).length) {
+      const err = new Error('wardrobe too small')
+      err.response = { data: { detail: `Add ${shortfallText(short)} first, so PACK has enough to style a day.` } }
+      throw err
+    }
     const loc = await where()
     const isToday = iso === today
     const { data } = await api.post('/api/v1/daily/generate', {
@@ -140,12 +148,13 @@ export default function PlanPage() {
         const weekLooks = weekRes.data.data || {}
         setLooks(weekLooks)
 
-        // Nothing to style from yet: point to the wardrobe instead of failing
-        if (!useStore.getState().wardrobe.length) {
+        const existing = weekLooks[today]
+        // Too few pieces to style from yet: point to the wardrobe instead of asking the
+        // stylist (and paying) for a look it can't make well. A look already made stays.
+        if (!existing && Object.keys(wardrobeShortfall(useStore.getState().wardrobe)).length) {
           setStatus('empty')
           return
         }
-        const existing = weekLooks[today]
         if (existing) {
           setOutfitIndex(existing.chosen_outfit_index ?? 0)
           setStatus('ready')
@@ -286,7 +295,11 @@ export default function PlanPage() {
         {status === 'empty' ? (
           <div className={styles.emptyToday}>
             <p className={styles.emptyHeadline}>Your wardrobe comes first.</p>
-            <p className={styles.emptyText}>Add a few pieces and PACK will have a look ready for you every morning.</p>
+            <p className={styles.emptyText}>
+              {wardrobe.length === 0
+                ? 'Add at least 5 tops, 5 bottoms and 2 pairs of shoes, and PACK will have a look ready for you every morning.'
+                : `Add ${shortfallText(wardrobeShortfall(wardrobe))} and PACK will have a look ready for you every morning.`}
+            </p>
             <ForwardLink to="/wardrobe">Add your pieces</ForwardLink>
           </div>
         ) : (

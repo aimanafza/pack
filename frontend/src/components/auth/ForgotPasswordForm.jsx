@@ -3,6 +3,8 @@ import { Link } from 'react-router-dom'
 import api from '../../utils/api.js'
 import styles from './LoginForm.module.css'
 import BackLink from '../ui/BackLink.jsx'
+import PasswordFields from './PasswordFields.jsx'
+import { passwordPasses } from '../../utils/passwordRules.js'
 
 
 export default function ForgotPasswordForm({ initialMode, initialEmail, onEmailSet, onBack, onDone }) {
@@ -44,12 +46,12 @@ export default function ForgotPasswordForm({ initialMode, initialEmail, onEmailS
   async function handleReset(e) {
     e.preventDefault()
     setError('')
-    if (newPassword !== confirmPassword) {
-      setError('Passwords do not match.')
+    if (!passwordPasses(newPassword)) {
+      setError('Your new password needs every item on the list.')
       return
     }
-    if (newPassword.length < 6) {
-      setError('Password must be at least 6 characters.')
+    if (newPassword !== confirmPassword) {
+      setError('The two passwords don’t match yet.')
       return
     }
     setLoading(true)
@@ -140,33 +142,24 @@ export default function ForgotPasswordForm({ initialMode, initialEmail, onEmailS
         />
       </div>
 
-      <div className={styles.field}>
-        <label className={styles.label} htmlFor="reset-new-pw">New password</label>
-        <input
-          id="reset-new-pw"
-          className={styles.input}
-          type="password"
-          value={newPassword}
-          onChange={(e) => setNewPassword(e.target.value)}
-          required
-          autoComplete="new-password"
-        />
-      </div>
+      <PasswordFields
+        idPrefix="reset"
+        label="New password"
+        password={newPassword}
+        confirm={confirmPassword}
+        onPassword={setNewPassword}
+        onConfirm={setConfirmPassword}
+        disabled={loading}
+        fieldClassName={styles.field}
+        labelClassName={styles.label}
+        inputClassName={styles.input}
+      />
 
-      <div className={styles.field}>
-        <label className={styles.label} htmlFor="reset-confirm-pw">Confirm password</label>
-        <input
-          id="reset-confirm-pw"
-          className={styles.input}
-          type="password"
-          value={confirmPassword}
-          onChange={(e) => setConfirmPassword(e.target.value)}
-          required
-          autoComplete="new-password"
-        />
-      </div>
-
-      <button className={styles.submit} type="submit" disabled={loading}>
+      <button
+        className={styles.submit}
+        type="submit"
+        disabled={loading || !passwordPasses(newPassword) || newPassword !== confirmPassword}
+      >
         {loading ? 'Updating...' : 'Set New Password'}
       </button>
     </form>

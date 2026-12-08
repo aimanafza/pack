@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom'
-import BackLink from '../components/ui/BackLink.jsx'
+import ReturnLink from '../components/ui/ReturnLink.jsx'
 import WaitlistBar from '../components/landing/WaitlistBar.jsx'
 import SiteNav from '../components/site/SiteNav.jsx'
 import SiteFooter from '../components/site/SiteFooter.jsx'
@@ -19,7 +19,7 @@ export default function HowPackEarnsPage() {
 
       <main className={styles.main}>
         <article className={styles.article}>
-          <BackLink to="/">Home</BackLink>
+          <ReturnLink />
           <p className={styles.label}>How PACK earns</p>
           <h1 className={styles.title}>Buy less, and we&apos;re still fine with that.</h1>
           <p className={styles.updated}>Last updated {UPDATED}</p>

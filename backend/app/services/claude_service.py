@@ -1008,11 +1008,28 @@ Build the best possible outfit around the kept pieces. Return ONLY valid JSON.""
     return _safe_json_loads(raw)
 
 
+# The base outfits people can choose for their avatar. Only these keys are accepted,
+# so nothing typed by a user goes into the image prompt as clothing.
+BASE_OUTFITS = {
+    "sports_bra_shorts": "a plain white sports bra and fitted white bike shorts",
+    "top_shorts": "a plain white fitted t-shirt and fitted white bike shorts",
+    "top_white_jeans": "a plain white fitted t-shirt and straight-leg white jeans",
+    "tee_shorts": "a plain white crew-neck t-shirt and plain light grey cotton shorts",
+    "tank_shorts": "a plain white tank top and plain light grey cotton shorts",
+    "tee_jeans": "a plain white crew-neck t-shirt and straight-leg light-wash blue jeans",
+}
+DEFAULT_BASE_OUTFIT = "top_white_jeans"
+
+
+def base_outfit_text(key: str) -> str:
+    return BASE_OUTFITS.get(key or "", BASE_OUTFITS[DEFAULT_BASE_OUTFIT])
+
+
 _AVATAR_PROMPT_SYSTEM = """You are a professional fashion photographer and AI image generation prompt engineer. Write a single detailed paragraph prompt for Nano Banana Pro to generate a photorealistic base avatar.
 
 Requirements for the avatar:
 - Photorealistic, full body head to toe visible
-- Wearing: plain white fitted t-shirt, straight-leg white jeans
+- Wearing exactly the BASE OUTFIT given in the request, plain and fitted, with no logos or prints
 - Arms slightly away from body (clothing visible on all sides)
 - Front-facing neutral pose, weight evenly distributed
 - Clean light grey studio background (#F2F2F2)
@@ -1071,6 +1088,8 @@ Shirt: {fit.get('shirt_size', 'not specified')}, Waist: {fit.get('waist_size', '
 
 Makeup: {prefs.get('makeup', 'natural')}
 Vibe: {prefs.get('vibe', 'realistic')}
+
+BASE OUTFIT: {base_outfit_text(prefs.get('base_outfit', ''))}
 
 Reference photos attached — study them and incorporate what you see."""
 

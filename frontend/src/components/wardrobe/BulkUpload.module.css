@@ -26,12 +26,13 @@
 
 /* Back to the wardrobe; uploads keep going after leaving */
 .backLink {
-  margin: calc(-1 * var(--space-3)) 0 var(--space-2);
+  margin: calc(-1 * var(--space-3)) 0 var(--space-4);
 }
 
 /* Header */
 .header {
   display: flex;
+  flex-wrap: wrap;
   align-items: flex-end;
   justify-content: space-between;
   gap: var(--space-4);
@@ -532,5 +533,25 @@
 
   .editorButtons > * {
     flex: 1;
+  }
+}
+
+/* Add photos, and (from onboarding) the way on to the next step */
+.headerActions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--space-3);
+}
+
+@media (max-width: 767px) {
+  .headerActions {
+    width: 100%;
+    justify-content: stretch;
+  }
+
+  .headerActions > * {
+    flex: 1 1 auto;
+    min-height: 44px;
   }
 }

@@ -18,7 +18,8 @@ export function useAuth() {
       setUser(data.data.user)
       // Mark as returning so dashboard shows the welcome-back hero on every login
       localStorage.setItem('pack_returning', 'true')
-      navigate('/dashboard')
+      // Anyone who left onboarding partway picks it up where they stopped
+      navigate(data.data.user?.onboarded === false ? '/onboarding' : '/dashboard')
     } catch (err) {
       const detail = err.response?.data?.detail
       setError(Array.isArray(detail) ? 'Check your input and try again.' : detail || 'Something went wrong. Try again.')

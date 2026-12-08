@@ -1,5 +1,7 @@
 import { create } from 'zustand'
 import useBulkUpload from './bulkUpload.js'
+import { clearAllAvatarDrafts } from '../utils/avatarDraft.js'
+import { forgetProfileTab } from '../utils/tabMemory.js'
 
 // The weight unit is remembered on this device too, so it shows correctly
 // before the profile request finishes, or if that request fails.
@@ -52,6 +54,11 @@ const useStore = create((set, get) => ({
     localStorage.removeItem('pack_weight_unit')
     // Stop any bulk upload and forget its photos so the next person can't see them
     useBulkUpload.getState().reset()
+    // Unfinished avatar drafts, onboarding progress and the Profile tab position are this
+    // person's too
+    clearAllAvatarDrafts()
+    forgetProfileTab()
+    localStorage.removeItem('pack_onboarding_step')
     set({ user: null, token: null, weightUnit: 'kg' })
   },
 

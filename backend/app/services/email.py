@@ -2,13 +2,27 @@ import resend
 from app.core.config import settings
 
 
-def _send(to: str, subject: str, html: str, from_address: str) -> None:
+def _bare(address: str) -> str:
+    """hey@textpack.co, whether the setting is written with a name or without one."""
+    return address.split("<")[-1].rstrip(">").strip()
+
+
+def _with_name(address: str) -> str:
+    """Pack <hey@textpack.co>, so the inbox shows a name rather than a bare address."""
+    return address if "<" in address else f"Pack <{address}>"
+
+
+def _send(to: str, subject: str, html: str, text: str, from_address: str) -> None:
+    """Every email goes out with a plain-text copy alongside the HTML. Mail providers
+    treat HTML-only mail as more likely to be spam, and some people read plain text."""
     resend.api_key = settings.RESEND_API_KEY
     resend.Emails.send({
-        "from": from_address,
+        "from": _with_name(from_address),
         "to": [to],
+        "reply_to": _bare(settings.EMAIL_FROM_USER),
         "subject": subject,
         "html": html,
+        "text": text,
     })
 
 
@@ -32,7 +46,12 @@ def send_waitlist_notification(applicant_email: str) -> None:
     </div>
     """
 
-    _send(settings.WAITLIST_ADMIN_EMAIL, "New Pack waitlist request", html, settings.EMAIL_FROM_INTERNAL)
+    text = (
+        f"New Pack waitlist request from {applicant_email}\n\n"
+        f"Approve: {approve_url}\n"
+        f"Reject: {reject_url}\n"
+    )
+    _send(settings.WAITLIST_ADMIN_EMAIL, "New Pack waitlist request", html, text, settings.EMAIL_FROM_INTERNAL)
 
 
 def send_reset_code_email(email: str, code: str) -> None:
@@ -49,7 +68,12 @@ def send_reset_code_email(email: str, code: str) -> None:
       </p>
     </div>
     """
-    _send(email, "Your Pack reset code", html, settings.EMAIL_FROM_USER)
+    text = (
+        "Reset your password\n\n"
+        f"Your code is {code}. It expires in 15 minutes.\n\n"
+        "If you didn't request this, you can ignore this email.\n"
+    )
+    _send(email, "Your Pack reset code", html, text, settings.EMAIL_FROM_USER)
 
 
 
@@ -73,4 +97,11 @@ def send_invite_email(applicant_email: str, token: str, expires_in_days: int) ->
     </div>
     """
 
-    _send(applicant_email, "You're invited to Pack", html, settings.EMAIL_FROM_USER)
+    text = (
+        "You're in.\n\n"
+        "Your invite to Pack is ready. Create your account here:\n"
+        f"{signup_url}\n\n"
+        f"This link is personal to you, works once, and expires in {expires_in_days} days.\n"
+        "If you didn't request this, ignore this email.\n"
+    )
+    _send(applicant_email, "You're invited to Pack", html, text, settings.EMAIL_FROM_USER)

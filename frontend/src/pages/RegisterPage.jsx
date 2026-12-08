@@ -1,8 +1,26 @@
 import { useEffect, useState } from 'react'
-import { Link, useNavigate, useSearchParams } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import api from '../utils/api.js'
 import useStore from '../store/index.js'
+import SiteNav from '../components/site/SiteNav.jsx'
+import SiteFooter from '../components/site/SiteFooter.jsx'
+import PasswordFields from '../components/auth/PasswordFields.jsx'
+import { passwordPasses } from '../utils/passwordRules.js'
 import styles from './RegisterPage.module.css'
+
+// People from the landing page's waitlist, seen from above, walking past the form.
+// x and y are percentages of the picture panel; `phone` marks the three kept on
+// small screens, where the panel becomes a short band above the form (`phone` is
+// how far across, `phoneY` how far down the band, so they don't stand in a line).
+const PEOPLE = [
+  { name: '01_dog_walker_a', x: 6, y: 4, phone: 4, phoneY: 0 },
+  { name: '16_student', x: 56, y: 1 },
+  { name: '04_carry_on', x: 76, y: 22, phone: 70, phoneY: 10 },
+  { name: '11_flowers', x: 24, y: 33, flip: true },
+  { name: '19_jogger', x: 60, y: 47 },
+  { name: '08_couple', x: 10, y: 66, phone: 38, phoneY: 30 },
+  { name: '15_wheelchair', x: 64, y: 75 },
+]
 
 export default function RegisterPage() {
   const [searchParams] = useSearchParams()
@@ -11,28 +29,30 @@ export default function RegisterPage() {
 
   const token = searchParams.get('token')
 
-  const [form, setForm] = useState({ name: '', email: '', password: '' })
+  const [name, setName] = useState('')
+  const [email, setEmail] = useState('')
+  const [password, setPassword] = useState('')
+  const [confirm, setConfirm] = useState('')
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
 
   useEffect(() => {
-    // No token in URL — this link is broken or was not issued
+    // No token in the address: the link is broken or wasn't issued
     if (!token) navigate('/', { replace: true })
   }, [token, navigate])
 
-  function handleChange(e) {
-    setForm((prev) => ({ ...prev, [e.target.name]: e.target.value }))
-  }
+  const ready = name.trim() && email.trim() && passwordPasses(password) && confirm === password
 
   async function handleSubmit(e) {
     e.preventDefault()
+    if (!ready) return
     setLoading(true)
     setError('')
     try {
       const { data } = await api.post('/api/v1/auth/register', {
-        name: form.name,
-        email: form.email,
-        password: form.password,
+        name: name.trim(),
+        email: email.trim(),
+        password,
         invite_token: token,
       })
       setToken(data.data.token)
@@ -40,7 +60,7 @@ export default function RegisterPage() {
       navigate('/onboarding')
     } catch (err) {
       const detail = err.response?.data?.detail
-      setError(Array.isArray(detail) ? 'Check your input and try again.' : detail || 'Something went wrong. Try again.')
+      setError(Array.isArray(detail) ? 'Check your details and try again.' : detail || 'Something went wrong. Try again in a moment.')
     } finally {
       setLoading(false)
     }
@@ -50,69 +70,95 @@ export default function RegisterPage() {
 
   return (
     <div className={styles.page}>
-      <nav className={styles.nav}>
-        <Link to="/" className={styles.wordmark} aria-label="PACK home">pack</Link>
-      </nav>
+      <SiteNav />
 
-      <main className={styles.main}>
-        <p className={styles.label}>YOU'RE INVITED</p>
-        <h1 className={styles.headline}>Create your account.</h1>
-        <p className={styles.subhead}>Welcome. Fill in your details to get started.</p>
+      <div className={styles.layout}>
+        <main className={styles.main}>
+          <p className={styles.label}>You&apos;re invited</p>
+          <h1 className={styles.headline}>Create your account.</h1>
+          <p className={styles.subhead}>A few details, and your wardrobe gets its stylist.</p>
 
-        <form className={styles.form} onSubmit={handleSubmit}>
-          <div className={styles.field}>
-            <label className={styles.fieldLabel} htmlFor="name">Name</label>
-            <input
-              id="name"
-              name="name"
-              type="text"
-              required
-              placeholder="Your name"
-              value={form.name}
-              onChange={handleChange}
-              className={styles.input}
+          <form className={styles.form} onSubmit={handleSubmit} noValidate>
+            <div className={styles.field}>
+              <label className={styles.fieldLabel} htmlFor="name">Name</label>
+              <input
+                id="name"
+                type="text"
+                required
+                autoComplete="name"
+                placeholder="Your name"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                className={styles.input}
+                disabled={loading}
+              />
+            </div>
+
+            <div className={styles.field}>
+              <label className={styles.fieldLabel} htmlFor="email">Email</label>
+              <input
+                id="email"
+                type="email"
+                required
+                autoComplete="email"
+                placeholder="your@email.com"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                className={styles.input}
+                disabled={loading}
+                aria-describedby="email-hint"
+              />
+              <p id="email-hint" className={styles.hint}>Use the email your invite was sent to.</p>
+            </div>
+
+            <PasswordFields
+              idPrefix="register"
+              password={password}
+              confirm={confirm}
+              onPassword={setPassword}
+              onConfirm={setConfirm}
               disabled={loading}
+              fieldClassName={styles.field}
+              labelClassName={styles.fieldLabel}
+              inputClassName={styles.input}
             />
-          </div>
 
-          <div className={styles.field}>
-            <label className={styles.fieldLabel} htmlFor="email">Email</label>
-            <input
-              id="email"
-              name="email"
-              type="email"
-              required
-              placeholder="your@email.com"
-              value={form.email}
-              onChange={handleChange}
-              className={styles.input}
-              disabled={loading}
+            {error && <p className={styles.error} role="alert">{error}</p>}
+
+            <button type="submit" className={styles.submitBtn} disabled={loading || !ready}>
+              {loading ? 'Creating your account...' : 'Create account'}
+            </button>
+
+            <p className={styles.agree}>
+              {/* New tab, so nothing typed in this form is lost */}
+              By creating an account you agree to the{' '}
+              <a href="/terms" target="_blank" rel="noopener noreferrer">
+                Terms<span className={styles.srOnly}> (opens in a new tab)</span>
+              </a>{' '}
+              and how we handle your data in{' '}
+              <a href="/privacy" target="_blank" rel="noopener noreferrer">
+                Privacy<span className={styles.srOnly}> (opens in a new tab)</span>
+              </a>.
+            </p>
+          </form>
+        </main>
+
+        <div className={styles.scene} aria-hidden="true">
+          {PEOPLE.map((p) => (
+            <img
+              key={p.name}
+              src={`/landing/cast/${p.name}.webp`}
+              alt=""
+              decoding="async"
+              className={`${styles.person} ${p.flip ? styles.flip : ''} ${p.phone == null ? styles.phoneHidden : ''}`}
+              // Positions come from the list above, so they are the one dynamic value here
+              style={{ '--x': `${p.x}%`, '--y': `${p.y}%`, '--px': `${p.phone ?? 0}%`, '--py': `${p.phoneY ?? 0}px` }}
             />
-          </div>
+          ))}
+        </div>
+      </div>
 
-          <div className={styles.field}>
-            <label className={styles.fieldLabel} htmlFor="password">Password</label>
-            <input
-              id="password"
-              name="password"
-              type="password"
-              required
-              minLength={6}
-              placeholder="At least 6 characters"
-              value={form.password}
-              onChange={handleChange}
-              className={styles.input}
-              disabled={loading}
-            />
-          </div>
-
-          {error && <p className={styles.error}>{error}</p>}
-
-          <button type="submit" className={styles.submitBtn} disabled={loading}>
-            {loading ? 'Creating account...' : 'Create Account'}
-          </button>
-        </form>
-      </main>
+      <SiteFooter />
     </div>
   )
 }

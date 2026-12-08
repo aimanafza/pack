@@ -305,7 +305,6 @@ export default function DashboardPage() {
           >
             Add First Item
           </button>
-          <ForwardLink to="/onboarding" className={styles.tourLink}>Or take the guided tour</ForwardLink>
         </div>
       )}
 
