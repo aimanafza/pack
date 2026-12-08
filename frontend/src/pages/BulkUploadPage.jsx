@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import useBulkUpload, { EDITABLE, IN_PROGRESS, summarise } from '../store/bulkUpload.js'
 import { missingLabel, capitalise } from '../utils/itemFields.js'
 import { formatWeight, useWeightUnit } from '../utils/weight.js'
@@ -38,6 +38,9 @@ export default function BulkUploadPage() {
   // The photo waiting on "Remove this photo?"
   const [confirmRemove, setConfirmRemove] = useState(null)
   const fileInputRef = useRef(null)
+  // Opened from onboarding: offer the way back to the next step instead of the wardrobe
+  const [searchParams] = useSearchParams()
+  const fromOnboarding = searchParams.get('from') === 'onboarding'
 
   // Pick up drafts from earlier visits (and anything finished while the user was away)
   useEffect(() => {
@@ -73,15 +76,24 @@ export default function BulkUploadPage() {
 
   return (
     <div className={styles.page}>
-      <BackLink to="/wardrobe" className={styles.backLink}>Wardrobe</BackLink>
+      {fromOnboarding ? (
+        <BackLink to="/onboarding?step=wardrobe" className={styles.backLink}>Getting started</BackLink>
+      ) : (
+        <BackLink to="/wardrobe" className={styles.backLink}>Wardrobe</BackLink>
+      )}
       <header className={styles.header}>
         <div>
           <p className={styles.pageLabel}>New pieces</p>
           <h1 className={styles.headline}>Review your uploads</h1>
         </div>
-        <button className={styles.btnOutline} type="button" onClick={() => fileInputRef.current?.click()}>
-          Add photos
-        </button>
+        <div className={styles.headerActions}>
+          <button className={styles.btnOutline} type="button" onClick={() => fileInputRef.current?.click()}>
+            Add photos
+          </button>
+          {fromOnboarding && (
+            <Link to="/onboarding?step=tour" className={styles.btnPrimary}>Continue setting up</Link>
+          )}
+        </div>
         <input
           ref={fileInputRef}
           type="file"
@@ -99,7 +111,11 @@ export default function BulkUploadPage() {
               ? `Adding to your wardrobe. ${adding.added} of ${adding.total} added.`
               : counts.inProgress > 0
                 ? `Reading your photos. ${counts.read} of ${counts.total} ready.`
-                : `All ${plural(counts.read, 'piece')} read. Tap one to check its details.`}
+                : counts.read === 0 && counts.failedUploads > 0
+                  ? `${plural(counts.failedUploads, 'photo')} didn't upload. Check your connection, then tap Retry upload.`
+                  : counts.failedUploads > 0
+                    ? `${plural(counts.read, 'piece')} read. ${plural(counts.failedUploads, 'photo')} didn't upload, so retry ${counts.failedUploads === 1 ? 'it' : 'them'} below.`
+                    : `All ${plural(counts.read, 'piece')} read. Tap one to check its details.`}
           </p>
           <div className={styles.progressTrack} aria-hidden="true">
             <span

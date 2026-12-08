@@ -146,6 +146,7 @@ async def save_avatar(
             makeup=p.get("makeup", ""),
             vibe=p.get("vibe", ""),
             features_to_preserve=p.get("features_to_preserve", []),
+            base_outfit=p.get("base_outfit", ""),
         ),
     )
     await current_user.save()

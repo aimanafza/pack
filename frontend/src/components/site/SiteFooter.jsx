@@ -1,9 +1,11 @@
 import { Link } from 'react-router-dom'
+import { isNativeApp } from '../../utils/platform.js'
 import styles from './SiteFooter.module.css'
 
-// The footer on every public page. White like the page above it, with no rule,
-// so each page ends without a seam.
+// The footer on every web page. White like the page above it, with no rule, so each
+// page ends without a seam. The App Store / Play Store app leaves it out.
 export default function SiteFooter() {
+  if (isNativeApp()) return null
   return (
     <footer className={styles.footer}>
       <Link to="/" className={styles.brand} aria-label="PACK home">

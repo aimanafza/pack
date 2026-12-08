@@ -95,6 +95,33 @@ def _repair_ids(ids: list, names: list, by_id: dict) -> list:
     return list(dict.fromkeys(fixed))
 
 
+# The least a wardrobe needs before PACK styles a day; the Plan page shows the same
+# numbers (frontend/src/utils/wardrobeReady.js). A dress counts as a top and a bottom.
+STYLING_MINIMUM = {"top": 5, "bottom": 5, "shoes": 2}
+
+
+def wardrobe_shortfall(items) -> dict:
+    counts = {"top": 0, "bottom": 0, "shoes": 0}
+    for item in items:
+        category = (item.category or "").lower()
+        if category == "dress":
+            counts["top"] += 1
+            counts["bottom"] += 1
+        elif category in counts:
+            counts[category] += 1
+    return {c: n - counts[c] for c, n in STYLING_MINIMUM.items() if counts[c] < n}
+
+
+def shortfall_text(short: dict) -> str:
+    words = {
+        "top": lambda n: f"{n} more {'top' if n == 1 else 'tops'}",
+        "bottom": lambda n: f"{n} more {'bottom' if n == 1 else 'bottoms'}",
+        "shoes": lambda n: f"{n} more {'pair' if n == 1 else 'pairs'} of shoes",
+    }
+    parts = [words[c](n) for c, n in short.items()]
+    return parts[0] if len(parts) == 1 else ", ".join(parts[:-1]) + " and " + parts[-1]
+
+
 async def _style_look(body: "GenerateRequest", current_user: User) -> DailyLook:
     """Style a day: one stylist call, saved as a new look for that date."""
     # Fetch wardrobe
@@ -247,6 +274,15 @@ async def generate_look(
         ).sort(-DailyLook.created_at).first_or_none()
         if existing:
             return {"success": True, "data": _look_out(existing), "message": ""}
+
+    # Too few pieces to style from: refuse before the stylist is asked, so nothing is spent
+    wardrobe = await WardrobeItem.find(WardrobeItem.user_id == current_user.id).to_list()
+    short = wardrobe_shortfall(wardrobe)
+    if short:
+        raise HTTPException(
+            status_code=422,
+            detail=f"Add {shortfall_text(short)} first, so PACK has enough to style a day.",
+        )
 
     task = _styling_now.get(key)
     if task is None or not body.auto:

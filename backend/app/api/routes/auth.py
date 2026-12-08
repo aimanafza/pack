@@ -6,7 +6,7 @@ import random
 import string
 from app.models.user import User, UserPreferences
 from app.models.waitlist import WaitlistEntry
-from app.core.security import hash_password, verify_password
+from app.core.security import hash_password, password_problem, verify_password
 from app.services.auth_service import create_access_token
 from app.services.cloudinary_service import upload_profile_picture
 from app.services.email import send_reset_code_email
@@ -37,6 +37,15 @@ class ResetPasswordBody(BaseModel):
     new_password: str
 
 
+# Everyone who signed up before the new onboarding existed counts as onboarded,
+# so existing members are never sent through it.
+ONBOARDING_LAUNCH = datetime(2026, 12, 8)
+
+
+def _is_onboarded(user: User) -> bool:
+    return user.onboarded_at is not None or user.created_at < ONBOARDING_LAUNCH
+
+
 def _user_profile(user: User) -> dict:
     """Profile the frontend needs right after sign-in, so the dashboard can
     pick its hero image without waiting for a second request."""
@@ -50,11 +59,15 @@ def _user_profile(user: User) -> dict:
         "avatar": user.avatar.model_dump() if user.avatar else None,
         "dashboard_carpet_url": user.dashboard_carpet_url,
         "weight_unit": user.weight_unit,
+        "onboarded": _is_onboarded(user),
     }
 
 
 @router.post("/register")
 async def register(body: RegisterBody):
+    problem = password_problem(body.password)
+    if problem:
+        raise HTTPException(status_code=400, detail=problem)
     waitlist_entry = await WaitlistEntry.find_one(WaitlistEntry.invite_token == body.invite_token)
     if not waitlist_entry or waitlist_entry.status != "approved" or waitlist_entry.token_used:
         raise HTTPException(status_code=403, detail="Invalid or already used invite token.")
@@ -125,8 +138,9 @@ async def reset_password(body: ResetPasswordBody):
         raise HTTPException(status_code=400, detail="Incorrect reset code.")
     if datetime.utcnow() > user.reset_code_expires:
         raise HTTPException(status_code=400, detail="Reset code expired. Request a new one.")
-    if len(body.new_password) < 6:
-        raise HTTPException(status_code=400, detail="Password must be at least 6 characters.")
+    problem = password_problem(body.new_password)
+    if problem:
+        raise HTTPException(status_code=400, detail=problem)
 
     user.password_hash = hash_password(body.new_password)
     user.reset_code = None
@@ -138,6 +152,14 @@ async def reset_password(body: ResetPasswordBody):
 
 @router.get("/me")
 async def me(current_user: User = Depends(get_current_user)):
+    return {"success": True, "data": _user_profile(current_user), "message": ""}
+
+
+@router.post("/me/onboarded")
+async def mark_onboarded(current_user: User = Depends(get_current_user)):
+    """Onboarding is finished or skipped: it won't be shown again, on any device."""
+    if current_user.onboarded_at is None:
+        await current_user.set({"onboarded_at": datetime.utcnow()})
     return {"success": True, "data": _user_profile(current_user), "message": ""}
 
 

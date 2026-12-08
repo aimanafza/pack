@@ -57,6 +57,8 @@ class AvatarFitProfile(BaseModel):
 class AvatarPreferences(BaseModel):
     makeup: str = ""
     vibe: str = ""
+    # What the base avatar wears: a key from BASE_OUTFITS in claude_service
+    base_outfit: str = ""
     features_to_preserve: List[str] = []
 
 
@@ -75,6 +77,8 @@ class User(Document):
     password_hash: str
     name: str
     created_at: datetime = Field(default_factory=datetime.utcnow)
+    # When the person finished (or skipped) onboarding; None while it's still to do
+    onboarded_at: Optional[datetime] = None
     profile_picture: Optional[str] = None
     preferences: UserPreferences = Field(default_factory=UserPreferences)
     style_dna: Optional[StyleDNA] = None

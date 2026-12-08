@@ -1,5 +1,6 @@
 import { NavLink } from 'react-router-dom'
 import styles from './BottomNav.module.css'
+import { profileTabPath, useRememberProfileTab } from '../../utils/tabMemory.js'
 
 function IconDashboard() {
   return (
@@ -58,12 +59,13 @@ const NAV_ITEMS = [
 ]
 
 export default function BottomNav() {
+  useRememberProfileTab()
   return (
     <nav className={styles.nav}>
       {NAV_ITEMS.map(({ to, label, Icon }) => (
         <NavLink
           key={to}
-          to={to}
+          to={to === '/profile' ? profileTabPath() : to}
           className={({ isActive }) =>
             `${styles.item} ${isActive ? styles.active : ''}`
           }
