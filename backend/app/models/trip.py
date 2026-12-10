@@ -19,6 +19,12 @@ class BagEntry(BaseModel):
     weight_limit_grams: int
     empty_bag_weight_grams: int
     available_grams: int  # computed: limit - empty
+    no_limit: bool = False  # e.g. a backpack nobody weighs; then the limit fields are 0
+
+
+def weight_unlimited(trip) -> bool:
+    """True when nothing caps what the traveller can bring: no bags given, or a bag with no limit."""
+    return not trip.bags or any(b.no_limit for b in trip.bags)
 
 
 class PackingItem(BaseModel):

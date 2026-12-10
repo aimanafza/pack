@@ -217,6 +217,7 @@ def weather_is_stale(trip) -> bool:
 # pieces they name are found, pieces they leave to PACK are chosen for the trip's
 # weather and plans, and limits like "only one coat" become rules for packing.
 
+BAG_TYPES = ("carry_on", "checked", "handbag", "backpack")
 CATEGORIES = ["top", "bottom", "dress", "outerwear", "shoes", "bag", "accessory"]
 
 VOICE_SYSTEM = f"""You turn a traveller's spoken description of a trip into a trip plan for their stylist.
@@ -233,7 +234,8 @@ Reply with only JSON in this shape:
   "notes": "any other wishes for the stylist in plain words (style, comfort, packing light), or empty",
   "bringing": [{{"item_id": "the id of the wardrobe piece they say they are definitely taking, or null if none matches", "said": "their words for it", "note": "how they want to wear it, or empty"}}],
   "choose_for_me": [{{"category": "one of {", ".join(CATEGORIES)}", "count": 1, "said": "their words, e.g. pick the most useful coat"}}],
-  "limits": [{{"category": "one of {", ".join(CATEGORIES)}", "max": 2, "said": "their words, e.g. only two tops"}}]
+  "limits": [{{"category": "one of {", ".join(CATEGORIES)}", "max": 2, "said": "their words, e.g. only two tops"}}],
+  "bags": [{{"type": "one of carry_on, checked, handbag, backpack", "limit_kg": "a number if they gave a weight limit, else null", "no_limit": "true if they said this bag has no weight limit", "said": "their words"}}]
 }}
 
 Rules:
@@ -244,6 +246,7 @@ Rules:
 - "choose_for_me" is for when they ask you to decide ("choose which coat", "pick the best one"). Don't pick here.
 - "limits" is for counts they set ("only one coat", "maybe two tops"). A coat or jacket is outerwear.
 - A wish to take only one of something they also ask you to choose counts as both: a limit and a choose_for_me.
+- "bags" is for the bags they say they're travelling with ("just a backpack", "a carry-on and a handbag"). A suitcase they check in is checked; a cabin suitcase is carry_on. One entry per bag. If they say only one bag, list only that one.
 - If the year is missing, assume the next time those dates come round after {{today}}.
 - Write in plain sentences. Never use dashes."""
 
@@ -299,6 +302,21 @@ async def read_spoken_trip(transcript: str, wardrobe: list) -> dict:
         elif said:
             unmatched.append(said)
 
+    bags = []
+    for bag in (raw.get("bags") or [])[:6]:
+        if not isinstance(bag, dict) or bag.get("type") not in BAG_TYPES:
+            continue
+        try:
+            limit_kg = float(bag.get("limit_kg")) if bag.get("limit_kg") not in (None, "", "null") else None
+        except (TypeError, ValueError):
+            limit_kg = None
+        no_limit = bag.get("no_limit") in (True, "true", "True")
+        bags.append({
+            "bag_type": bag["type"],
+            "limit_kg": None if no_limit or not limit_kg or limit_kg <= 0 or limit_kg > 60 else round(limit_kg, 1),
+            "no_limit": no_limit,
+        })
+
     limits = []
     for rule in raw.get("limits") or []:
         try:
@@ -338,6 +356,7 @@ async def read_spoken_trip(transcript: str, wardrobe: list) -> dict:
         "transcript": transcript,
         "anchors": anchors,
         "limits": limits,
+        "bags": bags,
         "unmatched": [u for u in unmatched if u][:10],
         "place": weather.get("place"),
         "weather": weather.get("days", []),

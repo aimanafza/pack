@@ -6,7 +6,7 @@ from slowapi import Limiter
 from slowapi.util import get_remote_address
 from app.models.user import User
 from app.models.item import WardrobeItem
-from app.models.trip import Trip, PackingList, Outfit, PackingItem, DesignRationale
+from app.models.trip import Trip, PackingList, Outfit, PackingItem, DesignRationale, weight_unlimited
 from app.api.deps import get_current_user
 from app.services.claude_service import generate_packing_list
 from app.services.trip_service import refresh_trip_weather, weather_is_stale
@@ -218,12 +218,18 @@ async def suggest_packing_list(
                 unique_items.append(item)
 
     packing_weight_total = round(sum(i.estimated_weight_kg for i in unique_items), 2)
-    weight_remaining = round(available_weight_kg - packing_weight_total, 2)
-    weight_status = (
-        "over" if packing_weight_total > available_weight_kg
-        else "at_limit" if packing_weight_total >= available_weight_kg * 0.95
-        else "under"
-    )
+    if weight_unlimited(trip):
+        # Nothing to weigh against, e.g. a backpack with no limit
+        available_weight_kg = 0.0
+        weight_remaining = 0.0
+        weight_status = "under"
+    else:
+        weight_remaining = round(available_weight_kg - packing_weight_total, 2)
+        weight_status = (
+            "over" if packing_weight_total > available_weight_kg
+            else "at_limit" if packing_weight_total >= available_weight_kg * 0.95
+            else "under"
+        )
     unique_item_count = len(unique_items)
 
     # Build versatility note from the most-reused item

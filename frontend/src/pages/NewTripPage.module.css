@@ -378,8 +378,57 @@
   width: 32px;
 }
 
-.bagRowLabel {
+/* The bag's name, with its No limit switch underneath */
+.bagRowName {
   flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-1);
+}
+
+/* The same look as the other pills on PACK */
+.noLimitPill {
+  min-height: 28px;
+  padding: 2px var(--space-3);
+  border-radius: var(--radius-pill);
+  background: var(--color-bg-tertiary);
+  border: var(--border-thin);
+  font-family: var(--font-body);
+  font-size: var(--text-xs);
+  font-weight: 500;
+  color: var(--color-text-secondary);
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s, border-color 0.15s;
+}
+
+.noLimitPill {
+  white-space: nowrap;
+}
+
+.noLimitPill:hover {
+  border-color: var(--color-border-medium);
+}
+
+.noLimitPillOn {
+  background: var(--color-text-primary);
+  color: var(--color-text-inverse);
+  border-color: var(--color-text-primary);
+}
+
+.bagNoLimit {
+  flex-shrink: 0;
+  font-family: var(--font-body);
+  font-size: var(--text-xs);
+  font-weight: 500;
+  letter-spacing: var(--tracking-wide);
+  text-transform: uppercase;
+  color: var(--color-text-secondary);
+}
+
+.bagRowLabel {
+  max-width: 100%;
   font-family: var(--font-body);
   font-size: var(--text-sm);
   font-weight: 400;
@@ -1030,5 +1079,19 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 0 var(--space-16);
     align-items: start;
+  }
+}
+
+/* Phones: a bag's weights drop to their own line under its name, so nothing is cut off */
+@media (max-width: 520px) {
+  .bagRow {
+    flex-wrap: wrap;
+    row-gap: var(--space-2);
+  }
+
+  .bagRowInputs {
+    order: 3;
+    width: 100%;
+    padding-left: calc(32px + var(--space-3));
   }
 }

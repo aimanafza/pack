@@ -42,6 +42,7 @@ class BagEntryBody(BaseModel):
     weight_limit_grams: int
     empty_bag_weight_grams: int
     available_grams: int
+    no_limit: bool = False
 
 
 class AnchorItemBody(BaseModel):
@@ -233,7 +234,11 @@ async def get_trips(current_user: User = Depends(get_current_user)):
 @router.post("/")
 async def create_trip(body: TripBody, current_user: User = Depends(get_current_user)):
     duration = (body.end_date - body.start_date).days
-    bags = [BagEntry(**b.model_dump()) for b in body.bags]
+    bags = [
+        BagEntry(**{**b.model_dump(), "weight_limit_grams": 0, "available_grams": 0}) if b.no_limit
+        else BagEntry(**b.model_dump())
+        for b in body.bags
+    ]
     reserved = [ReservedItem(name=r.name, weight_grams=r.weight_grams) for r in body.reserved_items]
     anchors = [AnchorItem(item_id=a.item_id, note=a.note) for a in body.anchor_items]
     total_available = sum(b.available_grams for b in bags) - sum(r.weight_grams for r in reserved)

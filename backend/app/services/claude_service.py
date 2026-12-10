@@ -9,7 +9,7 @@ from typing import Optional
 from app.core.config import settings
 
 logger = logging.getLogger(__name__)
-from app.models.trip import Trip
+from app.models.trip import Trip, weight_unlimited
 from app.models.item import WardrobeItem
 
 client = anthropic.AsyncAnthropic(api_key=settings.ANTHROPIC_API_KEY)
@@ -728,6 +728,31 @@ async def generate_packing_list(trip: Trip, wardrobe: list[WardrobeItem], prefer
     wardrobe_json = json.dumps(wardrobe_context, separators=(',', ':'))
 
     available_weight_kg = round(trip.available_clothing_weight_grams / 1000, 2)
+    no_weight_limit = weight_unlimited(trip)
+    weight_text = "no weight limit" if no_weight_limit else f"{available_weight_kg}kg"
+    if no_weight_limit:
+        weight_rules = (
+            "WEIGHT BUDGET RULES:\n"
+            "There is no weight limit for this trip (the traveller is bringing a bag nobody weighs, such as a backpack). "
+            "Still estimate every item's weight and fill in total_weight and packing_weight_total, but don't drop or "
+            "swap pieces to save weight. Pack what the trip needs, keeping it sensible to carry. "
+            "weight_status is always 'under'."
+        )
+    else:
+        weight_rules = f"""WEIGHT BUDGET RULES:
+Available bag weight: {available_weight_kg}kg (already deducted: empty bag weight + reserved items)
+
+For each outfit:
+1. Sum ALL selected item weights → this is total_weight (what they're wearing that day)
+2. Separately track UNIQUE item ids across ALL outfits — the combined weight of unique items only must not exceed {available_weight_kg}kg
+
+If you cannot fit all requested outfits within the weight limit:
+- Prioritize fewer, more versatile items — items that work in multiple outfits save weight
+- Favour lighter items unless heavier ones are essential
+- Note in packing_summary how you managed the weight constraint
+- NEVER let packing_weight_total exceed the available_weight limit
+
+weight_status must be 'under' or 'at_limit'. If it would be 'over', restructure outfits until it is not."""
     num_outfits = max(trip.duration_days, len(trip.occasions), 1)
     month = trip.start_date.strftime("%B")
     dates_str = f"{trip.start_date} to {trip.end_date} ({trip.duration_days} days)"
@@ -803,7 +828,7 @@ TRIP CONTEXT:
 Destination: {trip.destination}
 Travel dates: {dates_str}
 Occasions: {occasions_str}
-Available bag weight: {available_weight_kg}kg (after reserved items deducted)
+Available bag weight: {weight_text}{"" if no_weight_limit else " (after reserved items deducted)"}
 Number of outfits requested: {num_outfits}
 
 {trip_brief or "No forecast or itinerary for this trip."}
@@ -857,20 +882,7 @@ Example:
   packing_weight_total = 0.6 + 0.5 + 0.5 + 0.2 = 1.8kg (jeans and loafers counted once)
   NOT 1.6 + 1.3 = 2.9kg
 
-WEIGHT BUDGET RULES:
-Available bag weight: {available_weight_kg}kg (already deducted: empty bag weight + reserved items)
-
-For each outfit:
-1. Sum ALL selected item weights → this is total_weight (what they're wearing that day)
-2. Separately track UNIQUE item ids across ALL outfits — the combined weight of unique items only must not exceed {available_weight_kg}kg
-
-If you cannot fit all requested outfits within the weight limit:
-- Prioritize fewer, more versatile items — items that work in multiple outfits save weight
-- Favour lighter items unless heavier ones are essential
-- Note in packing_summary how you managed the weight constraint
-- NEVER let packing_weight_total exceed the available_weight limit
-
-weight_status must be 'under' or 'at_limit'. If it would be 'over', restructure outfits until it is not.
+{weight_rules}
 
 OUTPUT FORMAT — return this exact JSON structure:
 {{
@@ -933,7 +945,7 @@ Wardrobe ({len(wardrobe)} items):
 
 Trip: {trip.destination}, {dates_str}
 Occasions by day: {occasions_str}
-Available bag weight: {available_weight_kg}kg
+Available bag weight: {weight_text}
 Preferred aesthetics: {", ".join(prefs.get("style_aesthetics", [])) or "not specified"}
 {anchor_block}
 Remember: ONLY use item IDs from the wardrobe above. No invented items. No duplicate item IDs within one outfit. Return valid JSON only.{correction}"""
@@ -986,6 +998,7 @@ async def generate_restyle_outfit(
     ]
 
     available_weight_kg = round(trip.available_clothing_weight_grams / 1000, 2)
+    weight_text = "no weight limit" if weight_unlimited(trip) else f"{available_weight_kg}kg"
     occasions_str = ", ".join(trip.occasions) if trip.occasions else "general travel"
 
     system = f"""You are a senior Vogue fashion editor. A user rejected an outfit but kept specific anchor pieces. Your job is to build the most impressive possible new outfit around exactly those pieces.
@@ -1031,7 +1044,7 @@ Return this exact JSON structure:
 
 Trip: {trip.destination}
 Occasions: {occasions_str}
-Weight budget: {available_weight_kg}kg
+Weight budget: {weight_text}
 
 {_trip_brief(trip)}
 

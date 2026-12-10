@@ -147,7 +147,8 @@ export default function PackingPage() {
   const reservedGrams = reserved.reduce((s, r) => s + (r.weight_grams || 0), 0)
   const emptyBagGrams = bags.reduce((s, b) => s + (b.empty_bag_weight_grams || 0), 0)
   const totalGrams = clothesGrams + reservedGrams + emptyBagGrams
-  const limitGrams = bags.reduce((s, b) => s + (b.weight_limit_grams || 0), 0)
+  const noWeightLimit = bags.some((b) => b.no_limit)
+  const limitGrams = noWeightLimit ? 0 : bags.reduce((s, b) => s + (b.weight_limit_grams || 0), 0)
   const remainingGrams = limitGrams - totalGrams
 
   const plan = trip?.packing_plan
@@ -229,6 +230,7 @@ export default function PackingPage() {
           <aside className={styles.weightPanel} aria-label="Packing weight">
             <p className={styles.sectionLabel}>Total weight</p>
             <p className={styles.weightTotal}>{formatWeight(totalGrams, unit)}</p>
+            {noWeightLimit && <p className={styles.weightOf}>No weight limit</p>}
             {limitGrams > 0 && (
               <>
                 <p className={styles.weightOf}>of {formatWeight(limitGrams, unit)} allowed</p>

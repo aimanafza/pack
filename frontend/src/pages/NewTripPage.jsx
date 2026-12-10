@@ -215,6 +215,18 @@ export default function NewTripPage() {
     })
     // Both recordings are read together, so their limits are the whole list
     setPackingRules(result.limits || [])
+    // The bags they named replace the last recording's bags; bags added by hand stay
+    if (result.bags?.length) {
+      setBags((prev) => {
+        const byHand = prev.filter((b) => !b.fromVoice)
+        const next = [...byHand]
+        for (const bag of result.bags) {
+          if (byHand.some((b) => b.bag_type === bag.bag_type)) continue
+          next.push(newBag(bag.bag_type, next, { limitKg: bag.limit_kg, noLimit: bag.no_limit, fromVoice: true }))
+        }
+        return next
+      })
+    }
     setNotFound(result.unmatched || [])
     setHeard(result.transcript || '')
   }
@@ -258,19 +270,23 @@ export default function NewTripPage() {
 
   // ── Bag builder logic ──────────────────────────────────────────────
 
+  function newBag(type, existing, { limitKg = null, noLimit = false, fromVoice = false } = {}) {
+    const typeObj = BAG_TYPES.find((t) => t.type === type)
+    return {
+      bag_id: generateBagId(),
+      bag_type: type,
+      label: getBagLabel(type, existing),
+      // Typed in the user's unit; converted to grams below
+      weight_limit: toUnit((limitKg ?? typeObj.defaultLimit) * 1000, unit),
+      empty_weight: toUnit(typeObj.defaultEmpty * 1000, unit),
+      // A bag nobody weighs, like a backpack: no cap on what goes in it
+      no_limit: noLimit,
+      fromVoice,
+    }
+  }
+
   function addBag(typeObj) {
-    const label = getBagLabel(typeObj.type, bags)
-    setBags((prev) => [
-      ...prev,
-      {
-        bag_id: generateBagId(),
-        bag_type: typeObj.type,
-        label,
-        // Typed in the user's unit; converted to grams below
-        weight_limit: toUnit(typeObj.defaultLimit * 1000, unit),
-        empty_weight: toUnit(typeObj.defaultEmpty * 1000, unit),
-      },
-    ])
+    setBags((prev) => [...prev, newBag(typeObj.type, prev)])
   }
 
   function removeBag(bag_id) {
@@ -284,12 +300,15 @@ export default function NewTripPage() {
   }
 
   const bagRows = bags.map((b) => {
+    if (b.no_limit) return { ...b, limitG: 0, emptyG: 0, availG: 0 }
     const limitG = toGrams(b.weight_limit, unit)
     const emptyG = toGrams(b.empty_weight, unit)
     const availG = Math.max(0, limitG - emptyG)
     return { ...b, limitG, emptyG, availG }
   })
 
+  // One bag with no limit means nothing caps what they bring
+  const noWeightLimit = bagRows.some((b) => b.no_limit)
   const reservedTotal = reservedItems.reduce((s, r) => s + r.weight_grams, 0)
   const totalBagAvail = bagRows.reduce((s, b) => s + b.availG, 0)
   const totalClothingGrams = Math.max(0, totalBagAvail - reservedTotal)
@@ -398,6 +417,7 @@ export default function NewTripPage() {
         weight_limit_grams: b.limitG,
         empty_bag_weight_grams: b.emptyG,
         available_grams: b.availG,
+        no_limit: !!b.no_limit,
       }))
 
       const trip = await createTrip({
@@ -743,7 +763,20 @@ export default function NewTripPage() {
                     <div className={styles.bagRowIcon}>
                       {Icon && <Icon size={0.38} style={{ color: 'var(--color-text-secondary)' }} />}
                     </div>
-                    <span className={styles.bagRowLabel}>{b.label}</span>
+                    <div className={styles.bagRowName}>
+                      <span className={styles.bagRowLabel}>{b.label}</span>
+                      <button
+                        type="button"
+                        className={`${styles.noLimitPill} ${b.no_limit ? styles.noLimitPillOn : ''}`}
+                        aria-pressed={!!b.no_limit}
+                        onClick={() => updateBag(b.bag_id, 'no_limit', !b.no_limit)}
+                      >
+                        No limit
+                      </button>
+                    </div>
+                    {b.no_limit ? (
+                      <span className={styles.bagNoLimit}>No weight limit</span>
+                    ) : (
                     <div className={styles.bagRowInputs}>
                       <div className={styles.bagInputGroup}>
                         <label className={styles.bagInputLabel}>Limit {unit}</label>
@@ -771,6 +804,7 @@ export default function NewTripPage() {
                         = {formatWeight(b.availG, unit)}
                       </span>
                     </div>
+                    )}
                     <button
                       type="button"
                       className={styles.bagRemove}
@@ -786,12 +820,12 @@ export default function NewTripPage() {
           )}
         </div>
 
-        {/* 9. Reserved items */}
-        {bags.length > 0 && (
+        {/* 9. Reserved items: only matter when a weight limit does */}
+        {bags.length > 0 && !noWeightLimit && (
           <div className={styles.field}>
             <label className={styles.label}>Reserved Space</label>
             <p className={styles.inspirationSubtext}>
-              Laptop, toiletries, shoes — things that take weight but aren't outfits.
+              Laptop, toiletries, shoes: things that take weight but aren&apos;t outfits.
             </p>
             {reservedItems.length > 0 && (
               <div className={styles.reservedList}>
@@ -841,19 +875,26 @@ export default function NewTripPage() {
         {bags.length > 0 && (
           <div className={styles.weightCalc}>
             <p className={styles.weightCalcTitle}>Total Available for Clothes</p>
-            <p className={styles.weightCalcBig}>{formatWeight(totalClothingGrams, unit)}</p>
+            <p className={styles.weightCalcBig}>{noWeightLimit ? 'No limit' : formatWeight(totalClothingGrams, unit)}</p>
             <div className={styles.weightCalcBreakdown}>
               {bagRows.map((b) => (
                 <div key={b.bag_id} className={`${styles.weightCalcLine} ${b.availG < 0 ? styles.weightCalcError : ''}`}>
-                  {b.label}: {formatWeight(b.limitG, unit)} − {formatWeight(b.emptyG, unit)} bag = {formatWeight(b.availG, unit)}
+                  {b.no_limit
+                    ? `${b.label}: no weight limit`
+                    : `${b.label}: ${formatWeight(b.limitG, unit)} − ${formatWeight(b.emptyG, unit)} bag = ${formatWeight(b.availG, unit)}`}
                 </div>
               ))}
-              {reservedItems.length > 0 && (
+              {noWeightLimit && (
+                <div className={`${styles.weightCalcLine} ${styles.weightCalcLineTotal}`}>
+                  PACK plans for the trip without weighing what you bring.
+                </div>
+              )}
+              {!noWeightLimit && reservedItems.length > 0 && (
                 <div className={styles.weightCalcLine}>
                   Reserved: −{formatWeight(reservedTotal, unit)}
                 </div>
               )}
-              {bags.length > 1 && (
+              {bags.length > 1 && !noWeightLimit && (
                 <div className={`${styles.weightCalcLine} ${styles.weightCalcLineTotal}`}>
                   Total: {formatWeight(totalClothingGrams, unit)} available for clothing
                 </div>
