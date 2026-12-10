@@ -127,7 +127,7 @@ export default function OnboardingPage() {
 
   // ?step=tour brings people back after reviewing their uploads; otherwise pick up
   // wherever they stopped last time
-  const resumeAt = STEPS.findIndex((s) => s.key === (searchParams.get('step') || savedStep()))
+  const resumeAt = STEPS.findIndex((s) => s.key === (searchParams.get('step') || user?.onboarding_step || savedStep()))
   const [index, setIndex] = useState(resumeAt > 0 ? resumeAt : 0)
   const [slide, setSlide] = useState(0)
   const step = STEPS[index].key
@@ -140,7 +140,14 @@ export default function OnboardingPage() {
     api.get('/api/v1/auth/me').then(({ data }) => setUser(data.data)).catch(() => {})
   }, [user, setUser])
 
-  useEffect(() => { remember(SAVED_STEP, step) }, [step])
+  // Remembered on this device and on the account, so signing in on a phone halfway
+  // through continues from the same step
+  useEffect(() => {
+    remember(SAVED_STEP, step)
+    if (!user || user.onboarded || user.onboarding_step === step) return
+    updateUser({ onboarding_step: step })
+    api.patch('/api/v1/auth/me/onboarding-step', { step }).catch(() => {})
+  }, [step]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Each step starts at the top, which matters on phones
   useEffect(() => { window.scrollTo(0, 0) }, [index, slide])
