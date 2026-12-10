@@ -8,7 +8,7 @@ import styles from './InfoPage.module.css'
 // The Chrome Web Store listing links here, so the extension section must stay
 // in step with what pack-extension/ actually does.
 const CONTACT = 'hey@textpack.co'
-const UPDATED = '29 October 2026'
+const UPDATED = '10 December 2026'
 
 export default function PrivacyPage() {
   return (
@@ -37,6 +37,7 @@ export default function PrivacyPage() {
               <li><strong>Your wardrobe.</strong> Photos of your clothes and the details you or PACK add to them: category, colour, fabric, occasions, weight.</li>
               <li><strong>Your avatar.</strong> The photos of yourself you upload, and the appearance and fit details you choose to share (such as hair, skin tone, body shape, sizes, and whether you wear a hijab), used to show outfits on you.</li>
               <li><strong>Your style and trips.</strong> Style preferences, trips (destination, dates, bags, notes), inspiration images you upload, and the outfits and packing lists PACK makes for you.</li>
+                <li><strong>Itineraries and trip recordings.</strong> If you upload an itinerary or describe a trip out loud, PACK reads it once and keeps only what it understood (dates, plans and the pieces you mentioned). The file and the recording themselves are not stored.</li>
               <li><strong>Daily styling.</strong> The occasion and mood you pick. If you share your location, we use it once to look up the day's weather. We don't store your location.</li>
               <li><strong>Shopping checks.</strong> The products you ask PACK to look at, and the results.</li>
             </ul>
@@ -72,6 +73,8 @@ export default function PrivacyPage() {
               <li>MongoDB Atlas, our database.</li>
               <li>Cloudinary, which stores clothing photos and removes their backgrounds.</li>
               <li>Anthropic and fal.ai, which power styling, item details and outfit images.</li>
+                <li>Groq, which turns trip recordings into text.</li>
+                <li>Open-Meteo, for the weather at your trip&apos;s destination. Only the place and dates are sent.</li>
               <li>OpenWeather, for the daily forecast.</li>
               <li>Resend, which sends our emails.</li>
               <li>Railway and Vercel, which host the app.</li>

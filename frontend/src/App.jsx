@@ -106,8 +106,7 @@ export default function App() {
         <Route path="/profile" element={<WithLayout><ProfilePage /></WithLayout>} />
         <Route path="/profile/style-dna" element={<WithLayout><StyleDNAPage /></WithLayout>} />
         <Route path="/profile/build-avatar" element={<PrivateRoute><AvatarBuilder /></PrivateRoute>} />
-        {/* Swipe review + packing: no sidebar, distraction-free full-width */}
-        <Route path="/trips/:id/review" element={<PrivateRoute><SwipeReviewPage /></PrivateRoute>} />
+        <Route path="/trips/:id/review" element={<WithLayout><SwipeReviewPage /></WithLayout>} />
         <Route path="/trips/:id/pack" element={<WithLayout><PackingPage /></WithLayout>} />
         {/* Extension auth bridge — no sidebar, full page */}
         <Route path="/auth/extension-login" element={<ExtensionLoginPage />} />

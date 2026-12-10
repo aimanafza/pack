@@ -555,3 +555,8 @@
     min-height: 44px;
   }
 }
+
+/* Good and bad photo examples, until the first photos are chosen */
+.photoGuide {
+  margin: var(--space-6) 0 var(--space-8);
+}

@@ -1,20 +1,18 @@
 /* ── Page shell ────────────────────────────────────────── */
 .page {
-  height: 100vh;
   display: flex;
   flex-direction: column;
-  overflow: hidden;
-  background: var(--color-bg-primary);
 }
 
 /* ── Header ─────────────────────────────────────────────── */
 .header {
   flex-shrink: 0;
-  height: 60px;
+  min-height: 60px;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 0 var(--space-6);
+  gap: var(--space-4);
+  padding: 0 0 var(--space-4);
   border-bottom: var(--border-thin);
 }
 
@@ -28,7 +26,9 @@
   flex-direction: column;
   align-items: center;
   gap: 2px;
-  flex: 1;
+  flex: 2;
+  min-width: 0;
+  text-align: center;
 }
 
 .dayLabel {
@@ -59,9 +59,10 @@
 
 /* ── Main two-column split ──────────────────────────────── */
 .main {
-  flex: 1;
   position: relative;
   overflow: hidden;
+  /* Window height, less the page's top space, this header and the action bar */
+  height: clamp(480px, calc(100vh - 230px), 900px);
 }
 
 /* Animated wrapper — one per outfit, fills the main area */
@@ -119,14 +120,17 @@
 
 .fallbackGrid {
   display: flex;
-  flex-direction: column;
-  gap: var(--space-4);
-  align-items: center;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-3);
+  width: 100%;
+  max-width: 420px;
 }
 
 .fallbackThumb {
-  width: 120px;
-  height: 140px;
+  width: 112px;
+  height: 132px;
+  background: var(--color-bg-primary);
   border: var(--border-thin);
   overflow: hidden;
   display: flex;
@@ -173,22 +177,21 @@
 }
 
 .avatarPrompt {
+  min-height: 44px;
   font-family: var(--font-body);
   font-size: var(--text-xs);
+  font-weight: 500;
   letter-spacing: var(--tracking-wide);
-  color: var(--color-text-tertiary);
+  color: var(--color-text-secondary);
   background: none;
   border: none;
-  border-bottom: 1px solid var(--color-text-tertiary);
-  padding: 0 0 1px;
+  padding: 0;
   cursor: pointer;
-  margin-top: var(--space-3);
-  transition: color 150ms ease, border-color 150ms ease;
+  transition: color 150ms ease;
 }
 
 .avatarPrompt:hover {
   color: var(--color-text-primary);
-  border-color: var(--color-text-primary);
 }
 
 @keyframes pulse {
@@ -385,12 +388,11 @@
 }
 
 /* ── Footer — fixed, full width ─────────────────────────── */
+/* Sits under the look, never on top of it, so the shoes are always in view */
 .footer {
-  position: fixed;
+  position: sticky;
   bottom: 0;
-  left: 0;
-  right: 0;
-  height: 72px;
+  height: 64px;
   display: grid;
   grid-template-columns: 1fr 1fr;
   border-top: var(--border-thin);
@@ -437,7 +439,7 @@
 
 /* ── Completion state ───────────────────────────────────── */
 .completionPage {
-  height: 100vh;
+  min-height: 60vh;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -540,54 +542,90 @@
   border-color: var(--color-accent-hover);
 }
 
-/* ── Mobile — stack vertically below 767px ──────────────── */
+/* ── Phones: one scrolling column, photo first ───────────── */
 @media (max-width: 767px) {
-  .main {
-    flex-direction: column;
-    padding-bottom: 72px;
+  .header {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    grid-template-areas:
+      "back bag"
+      "day day";
+    row-gap: var(--space-2);
+    padding-bottom: var(--space-3);
   }
 
+  .backLink { grid-area: back; }
+  .bagCount { grid-area: bag; }
+
+  .headerCenter {
+    grid-area: day;
+    align-items: flex-start;
+    text-align: left;
+  }
+
+  .main {
+    height: auto;
+    overflow: visible;
+  }
+
+  .outfitFrame {
+    position: relative;
+    inset: auto;
+    flex-direction: column;
+    overflow: visible;
+  }
+
+  /* The whole look, head to toe, never cropped */
   .leftCol {
-    flex: 0 0 50%;
-    min-height: 0;
+    flex: none;
+    width: 100%;
+    aspect-ratio: 2 / 3;
+    max-height: 72vh;
+  }
+
+  .fallback {
+    padding: var(--space-4);
+    gap: var(--space-5);
   }
 
   .rightCol {
-    flex: 1;
+    flex: none;
+    overflow: visible;
     border-left: none;
     border-top: var(--border-thin);
-    overflow-y: auto;
   }
 
   .carouselSection {
-    flex: 0 0 50%;
-    min-height: 0;
+    flex: none;
+  }
+
+  .divider {
+    margin: 0;
   }
 
   .stylistSection {
-    flex: 1;
-    overflow-y: auto;
+    flex: none;
+    overflow: visible;
+    padding: var(--space-5) 0 var(--space-6);
   }
 
-  .header {
-    padding: 0 var(--space-4);
+  /* Pinned to the top of the tab bar, however short the page is */
+  .page {
+    padding-bottom: 64px;
   }
 
   .footer {
-    /* Sit above bottom nav bar when inside sidebar layout — no sidebar on mobile */
-    bottom: 0;
-    height: 64px;
-  }
-
-  .passBtn,
-  .approveBtn {
-    font-size: var(--text-base);
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: calc(64px + env(safe-area-inset-bottom, 0px));
+    margin: 0;
   }
 }
 
 /* ── Generation loading state ────────────────────────────── */
 .generationPage {
-  height: 100vh;
+  min-height: 60vh;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -697,9 +735,11 @@
 
 .restyleKeptStack {
   display: flex;
-  flex-direction: column;
+  flex-wrap: wrap;
+  justify-content: center;
   gap: var(--space-3);
-  align-items: center;
+  width: 100%;
+  max-width: 420px;
 }
 
 .restyleKeptThumb {
@@ -761,4 +801,13 @@
   line-height: var(--leading-normal);
   letter-spacing: var(--tracking-tight);
   text-align: center;
+}
+
+/* Phones: smaller pieces, so three fit across while the look is being made */
+@media (max-width: 767px) {
+  .fallbackThumb,
+  .restyleKeptThumb {
+    width: 92px;
+    height: 108px;
+  }
 }

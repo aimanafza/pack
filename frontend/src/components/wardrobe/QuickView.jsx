@@ -53,7 +53,8 @@ export default function QuickView({ item, onClose, onDelete }) {
     }
   }, [onClose])
 
-  const tags = [...(item.occasions || []), ...(item.season || [])]
+  // Own occasions are stored as "other:mehndi"; show just the name
+  const tags = [...(item.occasions || []).map((o) => o.replace(/^other:/, '')), ...(item.season || [])]
   const subtitle = [item.category, item.subcategory].filter(Boolean).join(' / ')
 
   const panelMotion = phone

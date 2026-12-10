@@ -115,3 +115,9 @@ p {
   white-space: nowrap;
   border: 0;
 }
+
+/* Keyboard focus in PACK's ink, not the browser's own colour */
+:focus-visible {
+  outline: 1.5px solid var(--color-text-primary);
+  outline-offset: 2px;
+}

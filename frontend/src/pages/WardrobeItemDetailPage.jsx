@@ -6,10 +6,13 @@ import { formatWeight, toGrams, toUnit, useWeightUnit } from '../utils/weight.js
 import StyleThisItemModal from '../components/wardrobe/StyleThisItemModal.jsx'
 import styles from './WardrobeItemDetailPage.module.css'
 import BackLink from '../components/ui/BackLink.jsx'
+import CustomTags from '../components/wardrobe/CustomTags.jsx'
+import ChoicePills from '../components/wardrobe/ChoicePills.jsx'
+import { subcategoryHint } from '../utils/itemFields.js'
 
 
 const CATEGORIES = ['top', 'bottom', 'dress', 'outerwear', 'shoes', 'bag', 'accessory']
-const FABRICS = ['linen', 'cotton', 'silk', 'wool', 'synthetic', 'denim', 'leather', 'other']
+const FABRICS = ['linen', 'cotton', 'silk', 'wool', 'synthetic', 'denim', 'leather']
 const FORMALITIES = ['casual', 'smart-casual', 'elevated casual', 'business casual', 'business', 'formal']
 const OCCASIONS = ['work', 'casual', 'formal', 'travel', 'dinner', 'beach', 'hiking', 'nightlife']
 const SEASONS = ['spring', 'summer', 'fall', 'winter', 'all']
@@ -183,26 +186,25 @@ export default function WardrobeItemDetailPage() {
               />
             </div>
 
+            <div className={styles.editField}>
+              <p className={styles.editLabel} id="edit-category-label">Category</p>
+              <ChoicePills
+                options={CATEGORIES}
+                value={editCategory}
+                onChange={setEditCategory}
+                labelledBy="edit-category-label"
+                allowClear={false}
+              />
+            </div>
+
             <div className={styles.editRow}>
-              <div className={styles.editField}>
-                <label className={styles.editLabel}>Category</label>
-                <select
-                  className={styles.editSelect}
-                  value={editCategory}
-                  onChange={(e) => setEditCategory(e.target.value)}
-                >
-                  {CATEGORIES.map(c => (
-                    <option key={c} value={c}>{c.charAt(0).toUpperCase() + c.slice(1)}</option>
-                  ))}
-                </select>
-              </div>
               <div className={styles.editField}>
                 <label className={styles.editLabel}>Subcategory</label>
                 <input
                   className={styles.editInput}
                   value={editSubcategory}
                   onChange={(e) => setEditSubcategory(e.target.value)}
-                  placeholder="Shirt, blazer..."
+                  placeholder={subcategoryHint(editCategory)}
                 />
               </div>
             </div>
@@ -235,17 +237,13 @@ export default function WardrobeItemDetailPage() {
             </div>
 
             <div className={styles.editField}>
-              <label className={styles.editLabel}>Fabric</label>
-              <select
-                className={styles.editSelect}
+              <p className={styles.editLabel} id="edit-fabric-label">Fabric</p>
+              <ChoicePills
+                options={FABRICS}
                 value={editFabric}
-                onChange={(e) => setEditFabric(e.target.value)}
-              >
-                <option value="">Select</option>
-                {FABRICS.map(f => (
-                  <option key={f} value={f}>{f.charAt(0).toUpperCase() + f.slice(1)}</option>
-                ))}
-              </select>
+                onChange={setEditFabric}
+                labelledBy="edit-fabric-label" customPlaceholder="Add your own, e.g. cashmere" customLabel="Add your own fabric"
+              />
             </div>
 
             <div className={styles.editField}>
@@ -262,6 +260,7 @@ export default function WardrobeItemDetailPage() {
                   />
                 ))}
               </div>
+              <CustomTags values={editFormality} onChange={setEditFormality} presets={FORMALITIES} placeholder="Add your own, e.g. festive" label="Add your own formality" />
             </div>
 
             <div className={styles.editField}>
@@ -278,6 +277,7 @@ export default function WardrobeItemDetailPage() {
                   />
                 ))}
               </div>
+              <CustomTags values={editOccasions} onChange={setEditOccasions} presets={OCCASIONS} prefix="other:" placeholder="Add your own, e.g. mehndi" label="Add your own occasion" />
             </div>
 
             <div className={styles.editField}>

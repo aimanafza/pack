@@ -6,6 +6,7 @@ import styles from './AvatarBuilder.module.css'
 import BackLink from '../components/ui/BackLink.jsx'
 import SiteFooter from '../components/site/SiteFooter.jsx'
 import BottomNav from '../components/layout/BottomNav.jsx'
+import PageWrapper from '../components/layout/PageWrapper.jsx'
 import { clearAvatarDraft, readAvatarDraft, writeAvatarDraft } from '../utils/avatarDraft.js'
 
 // The new-avatar flow, one screen each, shown in the step bar at the top
@@ -27,6 +28,7 @@ export default function AvatarBuilder() {
 }
 
 function AvatarBuilderFor({ user }) {
+  const [searchParams] = useSearchParams()
   const existingAvatar = user?.avatar
   const [showHub, setShowHub] = useState(() => !readAvatarDraft(user?.id))
 
@@ -47,8 +49,19 @@ function AvatarBuilderFor({ user }) {
     screen = <BuildAvatar />
   }
 
-  // On laptops: the site header and footer. On phones: the app's five-tab bar instead,
-  // like every other signed-in phone screen.
+  // Once onboarding is done this is an ordinary app page: the sidebar on laptops and
+  // the five-tab bar on phones, like Wardrobe or Plan.
+  const inOnboarding = user?.onboarded === false || searchParams.get('from') === 'onboarding'
+  if (!inOnboarding) {
+    return (
+      <PageWrapper>
+        <div className={styles.inApp}>{screen}</div>
+      </PageWrapper>
+    )
+  }
+
+  // During onboarding the sidebar would only lead back here, so laptops get the site
+  // header and footer, and phones the five-tab bar.
   return (
     <div className={styles.frame}>
       <header className={styles.siteHeader}>
@@ -1408,7 +1421,13 @@ function StepGenerate({ photoUrls, appearance, fitProfile, preferences, saved, o
       step={6}
       wide
       title={<>Choose <em>your avatar.</em></>}
-      body={<p>Pick the one that looks most like you. Every outfit will be shown on it.</p>}
+      body={
+        <p>
+          Pick the one that looks most like you. They&apos;re all in your base outfit, the plain
+          clothes every look is dressed over, so you&apos;ll see your own pieces on it once you
+          start styling.
+        </p>
+      }
     >
       <div className={styles.variationsRow}>
         {variations.map((url, i) => (

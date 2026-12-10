@@ -1,7 +1,7 @@
 // The least a wardrobe needs before PACK styles a day. Below this the stylist has too
 // little to choose from to be useful, so Plan doesn't ask (or pay) for a look at all.
 // The server checks the same numbers (backend/app/api/routes/daily.py, STYLING_MINIMUM).
-export const STYLING_MINIMUM = { top: 5, bottom: 5, shoes: 2 }
+export const STYLING_MINIMUM = { top: 4, bottom: 2, shoes: 1 }
 
 // How many more of each are still needed, e.g. { top: 2, shoes: 1 }; empty when ready.
 // A dress covers both a top and a bottom.

@@ -297,7 +297,7 @@ export default function PlanPage() {
             <p className={styles.emptyHeadline}>Your wardrobe comes first.</p>
             <p className={styles.emptyText}>
               {wardrobe.length === 0
-                ? 'Add at least 5 tops, 5 bottoms and 2 pairs of shoes, and PACK will have a look ready for you every morning.'
+                ? 'Add at least 4 tops, 2 bottoms and a pair of shoes, and PACK will have a look ready for you every morning.'
                 : `Add ${shortfallText(wardrobeShortfall(wardrobe))} and PACK will have a look ready for you every morning.`}
             </p>
             <ForwardLink to="/wardrobe">Add your pieces</ForwardLink>

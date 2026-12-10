@@ -28,7 +28,7 @@ _save_slots = asyncio.Semaphore(SAVE_CONCURRENCY)
 
 # The add-item form's options; Claude's answers are matched to these
 CATEGORIES = ["top", "bottom", "dress", "outerwear", "shoes", "bag", "accessory"]
-FABRICS = ["linen", "cotton", "silk", "wool", "synthetic", "denim", "leather", "other"]
+FABRICS = ["linen", "cotton", "silk", "wool", "synthetic", "denim", "leather"]
 FORMALITIES = ["casual", "smart-casual", "elevated casual", "business casual", "business", "formal"]
 OCCASIONS = ["work", "casual", "formal", "travel", "dinner", "beach", "hiking", "nightlife"]
 SEASONS = ["spring", "summer", "fall", "winter", "all"]
@@ -66,6 +66,16 @@ def _match(value, allowed: list) -> str:
     return next((option for option in allowed if _norm(option) == wanted), "")
 
 
+def _fabric(value) -> str:
+    """A preset fabric when it is one, otherwise the fabric as named (e.g. "cashmere"),
+    which the forms show as the wearer's own. "Other" and blanks mean unknown."""
+    preset = _match(value, FABRICS)
+    if preset:
+        return preset
+    named = " ".join(str(value or "").lower().split())[:30]
+    return "" if named in ("", "other", "unknown", "none", "n/a") else named
+
+
 def _match_list(values, allowed: list) -> list:
     matched = [_match(v, allowed) for v in (values if isinstance(values, list) else [])]
     return list(dict.fromkeys(m for m in matched if m))  # drop blanks and repeats, keep order
@@ -78,7 +88,7 @@ def fields_from_analysis(result: dict) -> DraftFields:
         category=_match(result.get("category"), CATEGORIES),
         subcategory=str(result.get("subcategory") or "").strip(),
         color=[str(c).lower().strip() for c in (result.get("color") or []) if str(c).strip()],
-        fabric=_match(result.get("fabric"), FABRICS),
+        fabric=_fabric(result.get("fabric")),
         formality=_match_list(result.get("formality"), FORMALITIES),
         occasions=_match_list(result.get("occasions"), OCCASIONS),
         season=_match_list(result.get("season"), SEASONS),

@@ -3,6 +3,9 @@ from pydantic import BaseModel, Field
 from datetime import datetime, date
 from typing import List, Optional
 
+# A field below is called `date`, which would hide the type inside its class
+DateType = date
+
 
 class ReservedItem(BaseModel):
     name: str
@@ -16,6 +19,12 @@ class BagEntry(BaseModel):
     weight_limit_grams: int
     empty_bag_weight_grams: int
     available_grams: int  # computed: limit - empty
+    no_limit: bool = False  # e.g. a backpack nobody weighs; then the limit fields are 0
+
+
+def weight_unlimited(trip) -> bool:
+    """True when nothing caps what the traveller can bring: no bags given, or a bag with no limit."""
+    return not trip.bags or any(b.no_limit for b in trip.bags)
 
 
 class PackingItem(BaseModel):
@@ -106,6 +115,38 @@ class VibeAnalysis(BaseModel):
     raw_analysis: str = ""
 
 
+class TripPlace(BaseModel):
+    """Where the trip goes, as the place search understood it."""
+    name: str = ""
+    country: str = ""
+    latitude: float = 0.0
+    longitude: float = 0.0
+
+
+class DayWeather(BaseModel):
+    """One day's weather at the destination. `source` is "forecast" within about two
+    weeks of the date, and "typical" (the same dates last year) before that."""
+    date: DateType
+    high_c: Optional[float] = None
+    low_c: Optional[float] = None
+    condition: str = ""
+    rain_chance: Optional[int] = None
+    source: str = "forecast"
+
+
+class ItineraryDay(BaseModel):
+    """One day of plans, read from an uploaded itinerary or typed in."""
+    date: Optional[DateType] = None
+    plans: str = ""
+
+
+class PackingRule(BaseModel):
+    """A limit the traveller set, e.g. at most 1 outerwear piece for the whole trip."""
+    category: str
+    max_count: int
+    said: str = ""  # their words, e.g. "only one coat"
+
+
 class Trip(Document):
     user_id: PydanticObjectId
     name: str
@@ -114,8 +155,14 @@ class Trip(Document):
     end_date: date
     duration_days: int
     occasions: List[str] = []
-    climate: str = ""
+    climate: str = ""  # older trips only; new trips get real weather in `forecast`
     notes: str = ""
+    place: Optional[TripPlace] = None
+    forecast: List[DayWeather] = []
+    forecast_updated_at: Optional[datetime] = None
+    itinerary_summary: str = ""
+    itinerary_days: List[ItineraryDay] = []
+    packing_rules: List[PackingRule] = []
     inspiration_images: List[InspirationImage] = []
     vibe_analysis: Optional[VibeAnalysis] = None
     packing_list: Optional[PackingList] = None

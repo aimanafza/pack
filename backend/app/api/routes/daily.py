@@ -97,7 +97,7 @@ def _repair_ids(ids: list, names: list, by_id: dict) -> list:
 
 # The least a wardrobe needs before PACK styles a day; the Plan page shows the same
 # numbers (frontend/src/utils/wardrobeReady.js). A dress counts as a top and a bottom.
-STYLING_MINIMUM = {"top": 5, "bottom": 5, "shoes": 2}
+STYLING_MINIMUM = {"top": 4, "bottom": 2, "shoes": 1}
 
 
 def wardrobe_shortfall(items) -> dict:

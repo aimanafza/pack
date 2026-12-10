@@ -1,0 +1,14 @@
+/* Only on touch screens: phones and tablets */
+.onlyTouch {
+  display: none;
+}
+
+@media (pointer: coarse) {
+  .onlyTouch {
+    display: contents;
+  }
+}
+
+.input {
+  display: none;
+}

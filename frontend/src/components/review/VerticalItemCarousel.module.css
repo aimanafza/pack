@@ -177,3 +177,28 @@
   margin: var(--space-1) 0 0;
   line-height: var(--leading-snug);
 }
+
+/* Phones: smaller pieces so three fit across the screen */
+@media (max-width: 767px) {
+  .wrapper {
+    padding: var(--space-5) 0 var(--space-4);
+  }
+
+  .imageBoxActive {
+    width: 132px;
+    height: 172px;
+  }
+
+  .imageBoxInactive {
+    width: 96px;
+    height: 128px;
+  }
+
+  /* No hover on touch screens, so the arrows always show */
+  .arrowBtn {
+    opacity: 1;
+    pointer-events: auto;
+    min-width: 44px;
+    min-height: 44px;
+  }
+}

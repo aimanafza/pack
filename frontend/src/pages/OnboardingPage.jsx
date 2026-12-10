@@ -7,6 +7,8 @@ import { useWardrobe } from '../hooks/useWardrobe.js'
 import BackLink from '../components/ui/BackLink.jsx'
 import SiteFooter from '../components/site/SiteFooter.jsx'
 import styles from './OnboardingPage.module.css'
+import PhotoGuide from '../components/wardrobe/PhotoGuide.jsx'
+import TakePhotoButton from '../components/wardrobe/TakePhotoButton.jsx'
 
 const ITEM = (name) => `/landing/items/${name}.webp`
 const LOOK = (name) => `/landing/looks/${name}.webp`
@@ -271,6 +273,9 @@ export default function OnboardingPage() {
                 Photograph a few pieces you wear often, one piece per photo, laid flat or on a
                 hanger. Choose as many as you like at once. PACK reads the details for you.
               </p>
+              <div className={styles.photoGuide}>
+                <PhotoGuide />
+              </div>
               {wardrobe.length > 0 && (
                 <p className={styles.status} role="status">
                   {wardrobe.length === 1 ? '1 piece' : `${wardrobe.length} pieces`} in your wardrobe so far.
@@ -280,6 +285,7 @@ export default function OnboardingPage() {
                 <button type="button" className={styles.primary} onClick={() => fileInputRef.current?.click()}>
                   {wardrobe.length > 0 ? 'Add more photos' : 'Add photos'}
                 </button>
+                <TakePhotoButton className={styles.secondary} onFiles={choosePhotos} />
                 {wardrobe.length > 0 ? (
                   <button type="button" className={styles.secondary} onClick={next}>Continue</button>
                 ) : (

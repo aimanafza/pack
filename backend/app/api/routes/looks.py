@@ -112,9 +112,14 @@ async def approve_look(
     if anchor_pid not in valid_ids:
         valid_ids.insert(0, anchor_pid)
 
-    # Generate avatar image (may return None if no avatar)
+    # Generate avatar image (may return None if no avatar), from the real garment photos
     fal_prompt = outfit.get("fal_prompt", "")
-    avatar_url = await generate_look_avatar_image(fal_prompt, current_user.avatar)
+    garments = []
+    for pid in valid_ids:
+        piece = await WardrobeItem.get(pid)
+        if piece and piece.image_url:
+            garments.append({"name": piece.name, "category": piece.category, "image_url": piece.image_url})
+    avatar_url = await generate_look_avatar_image(fal_prompt, current_user.avatar, garments)
 
     # Save look
     look = Look(

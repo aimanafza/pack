@@ -1,14 +1,18 @@
 import asyncio
 import logging
-from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException
+from fastapi import APIRouter, BackgroundTasks, Depends, File, Form, HTTPException, Request, UploadFile
+from slowapi import Limiter
+from slowapi.util import get_remote_address
 
 logger = logging.getLogger(__name__)
 from pydantic import BaseModel
-from datetime import date
+from datetime import date, datetime
 from typing import List, Optional
 from app.models.user import User
 from app.models.item import WardrobeItem
-from app.models.trip import Trip, ReservedItem, BagEntry, PackingItem, DesignRationale, Outfit, AnchorItem
+from app.models.trip import Trip, ReservedItem, BagEntry, PackingItem, DesignRationale, Outfit, AnchorItem, ItineraryDay, PackingRule
+from app.services.trip_service import SUPPORTED_IMAGES, check_destination, read_itinerary, read_spoken_trip, refresh_trip_weather, weather_for
+from app.services.transcription_service import transcribe_voice_note
 from app.api.deps import get_current_user
 from app.api.errors import friendly_error
 from app.services.claude_service import (
@@ -23,6 +27,7 @@ from app.services.claude_service import (
 )
 
 router = APIRouter()
+limiter = Limiter(key_func=get_remote_address)
 
 
 class ReservedItemBody(BaseModel):
@@ -37,11 +42,26 @@ class BagEntryBody(BaseModel):
     weight_limit_grams: int
     empty_bag_weight_grams: int
     available_grams: int
+    no_limit: bool = False
 
 
 class AnchorItemBody(BaseModel):
     item_id: str
     note: str = ""
+
+
+DateType = date  # the field below is called `date`, which would hide the type
+
+
+class ItineraryDayBody(BaseModel):
+    date: Optional[DateType] = None
+    plans: str = ""
+
+
+class PackingRuleBody(BaseModel):
+    category: str
+    max_count: int
+    said: str = ""
 
 
 class TripBody(BaseModel):
@@ -50,8 +70,11 @@ class TripBody(BaseModel):
     start_date: date
     end_date: date
     occasions: List[str] = []
-    climate: str = ""
+    climate: str = ""  # no longer asked for; kept so older app versions still work
     notes: str = ""
+    itinerary_summary: str = ""
+    itinerary_days: List[ItineraryDayBody] = []
+    packing_rules: List[PackingRuleBody] = []
     bags: List[BagEntryBody] = []
     reserved_items: List[ReservedItemBody] = []
     anchor_items: List[AnchorItemBody] = []
@@ -67,6 +90,116 @@ class TripUpdateBody(BaseModel):
     climate: Optional[str] = None
     notes: Optional[str] = None
     status: Optional[str] = None
+    itinerary_summary: Optional[str] = None
+    itinerary_days: Optional[List[ItineraryDayBody]] = None
+    packing_rules: Optional[List[PackingRuleBody]] = None
+
+
+class DestinationBody(BaseModel):
+    destination: str
+
+
+class WeatherPreviewBody(BaseModel):
+    destination: str
+    start_date: date
+    end_date: date
+
+
+# Itineraries: one PDF, or up to five screenshots, each up to 10 MB
+ITINERARY_MAX_FILES = 5
+ITINERARY_MAX_BYTES = 10 * 1024 * 1024
+
+
+@router.post("/check-destination")
+@limiter.limit("30/minute")
+async def check_trip_destination(request: Request, body: DestinationBody, current_user: User = Depends(get_current_user)):
+    """Is this a real place? Suggests the right spelling when it looks misspelt."""
+    return {"success": True, "data": await check_destination(body.destination), "message": ""}
+
+
+@router.post("/weather-preview")
+@limiter.limit("30/minute")
+async def trip_weather_preview(request: Request, body: WeatherPreviewBody, current_user: User = Depends(get_current_user)):
+    """The weather for each day of a trip that isn't saved yet, for the new-trip form."""
+    if body.end_date < body.start_date:
+        raise HTTPException(status_code=400, detail="The return date is before the departure date.")
+    result = await weather_for(body.destination, body.start_date, body.end_date)
+    return {"success": True, "data": result, "message": ""}
+
+
+# A spoken trip: up to about five minutes of audio
+VOICE_MAX_BYTES = 15 * 1024 * 1024
+
+
+@router.post("/read-voice")
+@limiter.limit("6/minute")
+async def read_spoken_trip_route(
+    request: Request,
+    audio: UploadFile = File(...),
+    previous: str = Form(""),
+    current_user: User = Depends(get_current_user),
+):
+    """Turn a recording of someone describing their trip into the New Trip form: fields,
+    the pieces they named, the pieces they asked PACK to choose, and their limits.
+    `previous` is what they said in an earlier recording for the same trip, so a second
+    recording adds to or corrects the first. The recording is transcribed and then
+    dropped; it is never stored."""
+    data = await audio.read()
+    if not data:
+        raise HTTPException(status_code=400, detail="That recording was empty. Try again.")
+    if len(data) > VOICE_MAX_BYTES:
+        raise HTTPException(status_code=400, detail="That recording is too long. Keep it under five minutes.")
+    try:
+        transcript = await transcribe_voice_note(data, audio.content_type or "")
+    except Exception as e:
+        raise friendly_error("Trip recording", "PACK couldn't hear that recording. Try again somewhere quieter.") from e
+    if len(transcript.split()) < 3:
+        raise HTTPException(status_code=400, detail="PACK didn't catch much there. Try again and describe your trip.")
+    # Read both recordings together, earlier first, so later words win where they differ
+    previous = " ".join((previous or "").split())[-4000:]
+    if previous:
+        transcript = f"{previous} {transcript}"
+    wardrobe = await WardrobeItem.find(WardrobeItem.user_id == current_user.id).to_list()
+    try:
+        result = await read_spoken_trip(transcript, wardrobe)
+    except Exception as e:
+        raise friendly_error("Spoken trip", "PACK heard you but couldn't plan from it just now. Try again in a minute.") from e
+    return {"success": True, "data": result, "message": ""}
+
+
+@router.post("/read-itinerary")
+@limiter.limit("10/minute")
+async def read_trip_itinerary(
+    request: Request,
+    files: List[UploadFile] = File(...),
+    current_user: User = Depends(get_current_user),
+):
+    """Read an itinerary PDF or screenshots into destination, dates, occasions and plans.
+    The files are read and then dropped: nothing is stored but what the form keeps."""
+    if not files or len(files) > ITINERARY_MAX_FILES:
+        raise HTTPException(status_code=400, detail="Add one PDF, or up to five screenshots.")
+    pages = []
+    for upload in files:
+        data = await upload.read()
+        media_type = (upload.content_type or "").lower()
+        if media_type == "image/jpg":
+            media_type = "image/jpeg"
+        if media_type != "application/pdf" and media_type not in SUPPORTED_IMAGES:
+            raise HTTPException(status_code=400, detail="Use a PDF, or screenshots saved as JPG or PNG.")
+        if len(data) > ITINERARY_MAX_BYTES:
+            raise HTTPException(status_code=400, detail="That file is over 10 MB. Try a smaller PDF or a screenshot.")
+        pages.append((data, media_type))
+    if sum(1 for _, t in pages if t == "application/pdf") > 1 or (
+        any(t == "application/pdf" for _, t in pages) and len(pages) > 1
+    ):
+        raise HTTPException(status_code=400, detail="Add one PDF on its own, or up to five screenshots.")
+    try:
+        result = await read_itinerary(pages)
+    except Exception as e:
+        raise friendly_error(
+            "Itinerary reading", "PACK couldn't read that itinerary just now. Try again, or fill the trip in by hand."
+        ) from e
+    return {"success": True, "data": result, "message": ""}
 
 
 class CheckItemBody(BaseModel):
@@ -101,7 +234,11 @@ async def get_trips(current_user: User = Depends(get_current_user)):
 @router.post("/")
 async def create_trip(body: TripBody, current_user: User = Depends(get_current_user)):
     duration = (body.end_date - body.start_date).days
-    bags = [BagEntry(**b.model_dump()) for b in body.bags]
+    bags = [
+        BagEntry(**{**b.model_dump(), "weight_limit_grams": 0, "available_grams": 0}) if b.no_limit
+        else BagEntry(**b.model_dump())
+        for b in body.bags
+    ]
     reserved = [ReservedItem(name=r.name, weight_grams=r.weight_grams) for r in body.reserved_items]
     anchors = [AnchorItem(item_id=a.item_id, note=a.note) for a in body.anchor_items]
     total_available = sum(b.available_grams for b in bags) - sum(r.weight_grams for r in reserved)
@@ -115,12 +252,16 @@ async def create_trip(body: TripBody, current_user: User = Depends(get_current_u
         occasions=body.occasions,
         climate=body.climate,
         notes=body.notes,
+        itinerary_summary=body.itinerary_summary,
+        itinerary_days=[ItineraryDay(**d.model_dump()) for d in body.itinerary_days],
+        packing_rules=[PackingRule(**r.model_dump()) for r in body.packing_rules if r.max_count > 0],
         bags=bags,
         reserved_items=reserved,
         anchor_items=anchors,
         available_clothing_weight_grams=max(0, total_available),
         weight_unit=body.weight_unit,
     )
+    await refresh_trip_weather(trip)
     await trip.insert()
     return {"success": True, "data": trip.model_dump(), "message": "Trip created"}
 
@@ -143,8 +284,15 @@ async def update_trip(trip_id: str, body: TripUpdateBody, current_user: User = D
     start = updates.get('start_date', trip.start_date)
     end = updates.get('end_date', trip.end_date)
     updates['duration_days'] = (end - start).days
+    place_or_dates_changed = any(
+        k in updates and updates[k] != getattr(trip, k) for k in ("destination", "start_date", "end_date")
+    )
     if updates:
         await trip.set(updates)
+    # A new place or new dates means new weather
+    if place_or_dates_changed:
+        await refresh_trip_weather(trip)
+        await trip.save()
     return {"success": True, "data": trip.model_dump(), "message": "Trip updated"}
 
 

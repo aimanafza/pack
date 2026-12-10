@@ -2,7 +2,7 @@
 // The option lists match the backend (app/services/draft_service.py).
 
 export const CATEGORIES = ['top', 'bottom', 'dress', 'outerwear', 'shoes', 'bag', 'accessory']
-export const FABRICS = ['linen', 'cotton', 'silk', 'wool', 'synthetic', 'denim', 'leather', 'other']
+export const FABRICS = ['linen', 'cotton', 'silk', 'wool', 'synthetic', 'denim', 'leather']
 export const FORMALITIES = ['casual', 'smart-casual', 'elevated casual', 'business casual', 'business', 'formal']
 export const OCCASIONS = ['work', 'casual', 'formal', 'travel', 'dinner', 'beach', 'hiking', 'nightlife']
 export const SEASONS = ['spring', 'summer', 'fall', 'winter', 'all']
@@ -47,4 +47,19 @@ export function missingField(fields) {
   if (!fields.occasions?.length) return 'Select at least one occasion.'
   if (!fields.season?.length) return 'Select at least one season.'
   return ''
+}
+
+// What to type as the subcategory, depending on the category chosen
+const SUBCATEGORY_HINTS = {
+  top: 'T-shirt, blouse, sweater...',
+  bottom: 'Jeans, trousers, skirt...',
+  dress: 'Midi, maxi, slip dress...',
+  outerwear: 'Blazer, trench, puffer...',
+  shoes: 'Sneakers, loafers, heels...',
+  bag: 'Tote, crossbody, clutch...',
+  accessory: 'Sunglasses, scarf, watch...',
+}
+
+export function subcategoryHint(category) {
+  return SUBCATEGORY_HINTS[String(category || '').toLowerCase()] || 'Pick a category first'
 }
