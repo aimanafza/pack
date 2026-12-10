@@ -1,4 +1,6 @@
 import httpx
+from datetime import date, timedelta
+from typing import Optional
 from app.core.config import settings
 
 
@@ -133,3 +135,135 @@ async def city_for(lat: float, lon: float) -> str:
     """The city or town at a point, for labels. Empty when it can't be found."""
     async with httpx.AsyncClient() as client:
         return await _city(client, lat, lon)
+
+
+# ── Trips: the place, and the weather for each day of the trip ─────────────────
+# Open-Meteo's place search and forecasts (no key). Only the destination's name and
+# coordinates are sent; nothing about the member.
+
+GEOCODING = "https://geocoding-api.open-meteo.com/v1/search"
+ARCHIVE = "https://archive-api.open-meteo.com/v1/archive"
+# Open-Meteo forecasts up to 16 days ahead; past that, the same dates last year stand in
+FORECAST_DAYS = 16
+
+
+async def find_place(name: str) -> Optional[dict]:
+    """The best match for a place name: {"name", "country", "latitude", "longitude"},
+    or None when nothing matches. Cities beat regions or same-named small towns."""
+    query = (name or "").split(",")[0].strip()
+    if not query:
+        return None
+    try:
+        async with httpx.AsyncClient() as client:
+            r = await client.get(GEOCODING, params={"name": query, "count": 5, "language": "en"}, timeout=6.0)
+            results = r.json().get("results") or []
+    except Exception:
+        return None
+    if not results:
+        return None
+    # If they named a country ("Lisbon, Portugal"), prefer a match in it
+    wanted_country = name.split(",")[1].strip().lower() if "," in name else ""
+    if wanted_country:
+        in_country = [p for p in results if wanted_country in (p.get("country") or "").lower()]
+        results = in_country or results
+    best = max(results, key=lambda p: (p.get("population") or 0))
+    return {
+        "name": best.get("name", ""),
+        "country": best.get("country", ""),
+        "latitude": best["latitude"],
+        "longitude": best["longitude"],
+    }
+
+
+def _days(start: date, end: date) -> list:
+    return [start + timedelta(days=i) for i in range((end - start).days + 1)]
+
+
+async def trip_forecast(lat: float, lon: float, start: date, end: date) -> list:
+    """One entry per trip day: {"date", "high_c", "low_c", "condition", "rain_chance", "source"}.
+    Days within the forecast window get the forecast; later days get the same dates
+    last year, marked "typical". Days that can't be fetched are left out."""
+    today = date.today()
+    last_forecast_day = today + timedelta(days=FORECAST_DAYS - 1)
+    trip_days = [d for d in _days(start, end) if d >= today]
+    if not trip_days:
+        return []
+    by_date: dict = {}
+
+    async with httpx.AsyncClient() as client:
+        near = [d for d in trip_days if d <= last_forecast_day]
+        if near:
+            try:
+                r = await client.get(OPEN_METEO, params={
+                    "latitude": lat, "longitude": lon, "timezone": "auto",
+                    "start_date": near[0].isoformat(), "end_date": near[-1].isoformat(),
+                    "daily": "temperature_2m_max,temperature_2m_min,weather_code,precipitation_probability_max",
+                }, timeout=8.0)
+                daily = r.json()["daily"]
+                for i, day in enumerate(daily["time"]):
+                    by_date[day] = {
+                        "date": day,
+                        "high_c": _round(daily["temperature_2m_max"][i]),
+                        "low_c": _round(daily["temperature_2m_min"][i]),
+                        "condition": _condition(daily["weather_code"][i]),
+                        "rain_chance": _round(daily["precipitation_probability_max"][i]),
+                        "source": "forecast",
+                    }
+            except Exception:
+                pass
+
+        far = [d for d in trip_days if d > last_forecast_day]
+        if far:
+            try:
+                year_back = [_a_year_before(d) for d in far]
+                r = await client.get(ARCHIVE, params={
+                    "latitude": lat, "longitude": lon, "timezone": "auto",
+                    "start_date": year_back[0].isoformat(), "end_date": year_back[-1].isoformat(),
+                    "daily": "temperature_2m_max,temperature_2m_min,weather_code,precipitation_sum",
+                }, timeout=8.0)
+                daily = r.json()["daily"]
+                past = {daily["time"][i]: i for i in range(len(daily["time"]))}
+                for d, back in zip(far, year_back):
+                    i = past.get(back.isoformat())
+                    if i is None:
+                        continue
+                    rain_mm = daily["precipitation_sum"][i] or 0
+                    by_date[d.isoformat()] = {
+                        "date": d.isoformat(),
+                        "high_c": _round(daily["temperature_2m_max"][i]),
+                        "low_c": _round(daily["temperature_2m_min"][i]),
+                        "condition": _condition(daily["weather_code"][i]),
+                        # A rough stand-in: a wet day last year means rain is likely
+                        "rain_chance": 70 if rain_mm >= 1 else 15,
+                        "source": "typical",
+                    }
+            except Exception:
+                pass
+
+    return [by_date[d.isoformat()] for d in trip_days if d.isoformat() in by_date]
+
+
+def _a_year_before(d: date) -> date:
+    try:
+        return d.replace(year=d.year - 1)
+    except ValueError:  # 29 February
+        return d.replace(year=d.year - 1, day=28)
+
+
+def _round(value):
+    return round(value) if isinstance(value, (int, float)) else None
+
+
+def forecast_lines(days: list) -> str:
+    """The trip's weather for the stylist, one line per day."""
+    lines = []
+    for day in days:
+        d = day["date"] if isinstance(day, dict) else day.date
+        get = (lambda k: day.get(k)) if isinstance(day, dict) else (lambda k: getattr(day, k))
+        when = d if isinstance(d, str) else d.isoformat()
+        rain = f", {round(get('rain_chance'))}% chance of rain or snow" if get("rain_chance") is not None else ""
+        kind = " (typical for this date, not a forecast)" if get("source") == "typical" else ""
+        high = round(get("high_c")) if get("high_c") is not None else "?"
+        low = round(get("low_c")) if get("low_c") is not None else "?"
+        lines.append(f"- {when}: high {high}°C, low {low}°C, {get('condition')}{rain}{kind}")
+    return "\n".join(lines)

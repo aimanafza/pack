@@ -24,6 +24,12 @@ class Settings(BaseSettings):
     SOVRN_API_KEY: str = ""
 
     RESEND_API_KEY: str = ""
+
+    # Voice note transcription — provider/model are config, not code, so
+    # switching (e.g. to OpenAI) later is an env var change.
+    TRANSCRIPTION_PROVIDER: str = "groq"
+    TRANSCRIPTION_MODEL: str = "whisper-large-v3"
+    GROQ_API_KEY: str = ""
     FRONTEND_URL: str = "http://localhost:5173"
     BACKEND_URL: str = "http://localhost:8000"
     WAITLIST_ADMIN_SECRET: str = ""

@@ -1,6 +1,8 @@
 import { useState } from 'react'
-import { CATEGORIES, FABRICS, FORMALITIES, OCCASIONS, SEASONS, capitalise } from '../../utils/itemFields.js'
+import { CATEGORIES, FABRICS, FORMALITIES, OCCASIONS, SEASONS, capitalise, subcategoryHint } from '../../utils/itemFields.js'
 import { toUnit } from '../../utils/weight.js'
+import CustomTags from './CustomTags.jsx'
+import ChoicePills from './ChoicePills.jsx'
 import styles from './UploadModal.module.css'
 
 // The wardrobe item fields as a controlled form: `value` holds the fields (weight as
@@ -8,10 +10,6 @@ import styles from './UploadModal.module.css'
 // whole updated object. Styled with the add-item form's classes so both look the same.
 export default function ItemFieldsForm({ value, onChange, unit }) {
   const [colorInput, setColorInput] = useState('')
-  const [customOccasion, setCustomOccasion] = useState('')
-  const [showCustomOccasion, setShowCustomOccasion] = useState(
-    () => (value.occasions || []).some((o) => o.startsWith('other:'))
-  )
 
   const set = (patch) => onChange({ ...value, ...patch })
   const toggle = (key, option) => {
@@ -25,14 +23,6 @@ export default function ItemFieldsForm({ value, onChange, unit }) {
     const c = colorInput.trim().toLowerCase()
     if (!value.color.includes(c)) set({ color: [...value.color, c] })
     setColorInput('')
-  }
-
-  function addCustomOccasion(e) {
-    if (e.key !== 'Enter' || !customOccasion.trim()) return
-    e.preventDefault()
-    const occ = `other:${customOccasion.trim().toLowerCase()}`
-    if (!value.occasions.includes(occ)) set({ occasions: [...value.occasions, occ] })
-    setCustomOccasion('')
   }
 
   return (
@@ -49,19 +39,17 @@ export default function ItemFieldsForm({ value, onChange, unit }) {
         />
       </div>
 
+      <div className={styles.field}>
+        <p className={styles.label} id="bulk-category-label">Category</p>
+        <ChoicePills
+          options={CATEGORIES}
+          value={value.category}
+          onChange={(category) => set({ category })}
+          labelledBy="bulk-category-label"
+        />
+      </div>
+
       <div className={styles.row}>
-        <div className={styles.field}>
-          <label className={styles.label} htmlFor="bulk-category">Category</label>
-          <select
-            id="bulk-category"
-            className={styles.select}
-            value={value.category}
-            onChange={(e) => set({ category: e.target.value })}
-          >
-            <option value="">Select</option>
-            {CATEGORIES.map((c) => <option key={c} value={c}>{capitalise(c)}</option>)}
-          </select>
-        </div>
         <div className={styles.field}>
           <label className={styles.label} htmlFor="bulk-subcategory">Subcategory</label>
           <input
@@ -70,7 +58,7 @@ export default function ItemFieldsForm({ value, onChange, unit }) {
             type="text"
             value={value.subcategory}
             onChange={(e) => set({ subcategory: e.target.value })}
-            placeholder="Shirt, blazer..."
+            placeholder={subcategoryHint(value.category)}
           />
         </div>
       </div>
@@ -103,16 +91,13 @@ export default function ItemFieldsForm({ value, onChange, unit }) {
       </div>
 
       <div className={styles.field}>
-        <label className={styles.label} htmlFor="bulk-fabric">Fabric</label>
-        <select
-          id="bulk-fabric"
-          className={styles.select}
+        <p className={styles.label} id="bulk-fabric-label">Fabric</p>
+        <ChoicePills
+          options={FABRICS}
           value={value.fabric}
-          onChange={(e) => set({ fabric: e.target.value })}
-        >
-          <option value="">Select</option>
-          {FABRICS.map((f) => <option key={f} value={f}>{capitalise(f)}</option>)}
-        </select>
+          onChange={(fabric) => set({ fabric })}
+          labelledBy="bulk-fabric-label" customPlaceholder="Add your own, e.g. cashmere" customLabel="Add your own fabric"
+        />
       </div>
 
       <div className={styles.field}>
@@ -130,6 +115,7 @@ export default function ItemFieldsForm({ value, onChange, unit }) {
             </button>
           ))}
         </div>
+        <CustomTags values={value.formality} onChange={(formality) => set({ formality })} presets={FORMALITIES} placeholder="Add your own, e.g. festive" label="Add your own formality" />
       </div>
 
       <div className={styles.field}>
@@ -146,36 +132,8 @@ export default function ItemFieldsForm({ value, onChange, unit }) {
               {occ}
             </button>
           ))}
-          <button
-            type="button"
-            className={`${styles.pill} ${showCustomOccasion ? styles.pillActive : ''}`}
-            onClick={() => setShowCustomOccasion((s) => !s)}
-          >
-            other +
-          </button>
         </div>
-        {showCustomOccasion && (
-          <input
-            className={`${styles.input} ${styles.customOccInput}`}
-            placeholder="Type occasion, press Enter"
-            value={customOccasion}
-            onChange={(e) => setCustomOccasion(e.target.value)}
-            onKeyDown={addCustomOccasion}
-          />
-        )}
-        {value.occasions.filter((o) => o.startsWith('other:')).map((o) => (
-          <span key={o} className={styles.tag}>
-            {o.replace('other:', '')}
-            <button
-              type="button"
-              className={styles.tagRemove}
-              onClick={() => set({ occasions: value.occasions.filter((x) => x !== o) })}
-              aria-label={`Remove ${o.replace('other:', '')}`}
-            >
-              ×
-            </button>
-          </span>
-        ))}
+        <CustomTags values={value.occasions} onChange={(occasions) => set({ occasions })} presets={OCCASIONS} prefix="other:" placeholder="Add your own, e.g. mehndi" label="Add your own occasion" />
       </div>
 
       <div className={styles.field}>

@@ -1,4 +1,4 @@
-import { useState, useRef } from 'react'
+import { useEffect, useState, useRef } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { AnimatePresence } from 'framer-motion'
 import { useTrips } from '../hooks/useTrips.js'
@@ -8,6 +8,9 @@ import styles from './NewTripPage.module.css'
 import { CarryOnIcon, CheckedBagIcon, HandbagIcon, BackpackIcon } from '../components/ui/BagIllustration.jsx'
 import WardrobePickerModal from '../components/trips/WardrobePickerModal.jsx'
 import BackLink from '../components/ui/BackLink.jsx'
+import CustomTags from '../components/wardrobe/CustomTags.jsx'
+import TripWeather from '../components/trips/TripWeather.jsx'
+import VoiceTripRecorder from '../components/trips/VoiceTripRecorder.jsx'
 
 const OCCASIONS = [
   'Sightseeing',
@@ -18,14 +21,6 @@ const OCCASIONS = [
   'Hiking',
   'Formal events',
   'Nightlife',
-]
-
-const CLIMATES = [
-  { label: 'Hot', value: 'hot' },
-  { label: 'Warm', value: 'warm' },
-  { label: 'Mild', value: 'mild' },
-  { label: 'Cold', value: 'cold' },
-  { label: 'Variable', value: 'variable' },
 ]
 
 const BAG_TYPES = [
@@ -89,7 +84,6 @@ export default function NewTripPage() {
   const [destination, setDestination] = useState('')
   const [startDate, setStartDate] = useState('')
   const [endDate, setEndDate] = useState('')
-  const [climate, setClimate] = useState('')
   const [occasions, setOccasions] = useState([])
   const [notes, setNotes] = useState('')
   const [inspirationFiles, setInspirationFiles] = useState([])
@@ -105,8 +99,162 @@ export default function NewTripPage() {
   const [anchorItems, setAnchorItems] = useState([])
   const [showPickerModal, setShowPickerModal] = useState(false)
 
+  // Itinerary (optional): read from a PDF or screenshots, then kept with the trip
+  const itineraryInputRef = useRef(null)
+  const [itinerary, setItinerary] = useState(null) // { summary, days: [{ date, plans }] }
+  const [readingItinerary, setReadingItinerary] = useState(false)
+  const [itineraryError, setItineraryError] = useState('')
+  // From a spoken trip: limits like "only one coat", what PACK heard, and pieces it couldn't find
+  const [packingRules, setPackingRules] = useState([])
+  const [voiceActive, setVoiceActive] = useState(false)
+  const [heard, setHeard] = useState('')
+  const [notFound, setNotFound] = useState([])
+
+  // Is the destination a real place? { status: ok | suggest | unknown | kept, ... }
+  const [placeCheck, setPlaceCheck] = useState(null)
+  const [weather, setWeather] = useState({ days: [], place: null, loading: false })
+
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
+
+  // ── Destination: spelling check, then the weather for each day ─────
+
+  async function checkDestination(value = destination) {
+    const typed = value.trim()
+    if (!typed) { setPlaceCheck(null); return }
+    try {
+      const { data } = await api.post('/api/v1/trips/check-destination', { destination: typed })
+      setPlaceCheck({ ...data.data, typed })
+    } catch {
+      setPlaceCheck(null)
+    }
+  }
+
+  function acceptSuggestion() {
+    setDestination(placeCheck.suggestion)
+    setPlaceCheck({ status: 'ok', place: placeCheck.place, label: placeCheck.suggestion, typed: placeCheck.suggestion })
+  }
+
+  const placeConfirmed = placeCheck?.status === 'ok'
+  const datesValid = startDate && endDate && endDate >= startDate
+
+  useEffect(() => {
+    if (!placeConfirmed || !datesValid) {
+      setWeather({ days: [], place: null, loading: false })
+      return undefined
+    }
+    let live = true
+    setWeather((w) => ({ ...w, loading: true }))
+    const timer = setTimeout(() => {
+      api.post('/api/v1/trips/weather-preview', { destination, start_date: startDate, end_date: endDate })
+        .then(({ data }) => { if (live) setWeather({ ...data.data, loading: false }) })
+        .catch(() => { if (live) setWeather({ days: [], place: null, loading: false }) })
+    }, 400)
+    return () => { live = false; clearTimeout(timer) }
+  }, [placeConfirmed, destination, startDate, endDate, datesValid])
+
+  // ── Spoken trip ────────────────────────────────────────────────────
+
+  const CATEGORY_WORDS = {
+    top: ['top', 'tops'], bottom: ['bottom', 'bottoms'], dress: ['dress', 'dresses'],
+    outerwear: ['coat or jacket', 'coats or jackets'], shoes: ['pair of shoes', 'pairs of shoes'],
+    bag: ['bag', 'bags'], accessory: ['accessory', 'accessories'],
+  }
+  function ruleText(rule) {
+    const [one, many] = CATEGORY_WORDS[rule.category] || [rule.category, rule.category]
+    return `At most ${rule.max_count} ${rule.max_count === 1 ? one : many}`
+  }
+
+  // What the last recording filled in, so a second recording can update it without
+  // touching anything typed or picked by hand
+  const fromVoice = useRef({ name: '', destination: '', start: '', end: '', notes: '' })
+
+  function handleVoice(result) {
+    const last = fromVoice.current
+    // Fill a field when it's empty, or when the last recording filled it
+    const mine = (value, lastValue) => !String(value).trim() || value === lastValue
+
+    if (result.destination && mine(destination, last.destination)) {
+      setDestination(result.destination)
+      checkDestination(result.destination)
+      last.destination = result.destination
+    }
+    if (result.start_date && mine(startDate, last.start)) { setStartDate(result.start_date); last.start = result.start_date }
+    if (result.end_date && mine(endDate, last.end)) { setEndDate(result.end_date); last.end = result.end_date }
+    if (result.occasions?.length) {
+      setOccasions((prev) => [...prev, ...result.occasions.filter((o) => !prev.includes(o))])
+    }
+    if (result.destination && mine(name, last.name)) {
+      const city = result.destination.split(',')[0].trim()
+      const month = result.start_date
+        ? new Date(`${result.start_date}T12:00:00`).toLocaleString('en', { month: 'long' })
+        : ''
+      const tripName = month ? `${city} in ${month}` : city
+      setName(tripName)
+      last.name = tripName
+    }
+    if (result.notes) {
+      setNotes((prev) => {
+        const typed = (last.notes ? prev.replace(last.notes, '') : prev).trim()
+        return typed ? `${typed}\n${result.notes}` : result.notes
+      })
+      last.notes = result.notes
+    }
+    // A recording's plan replaces the last recording's plan, but never an uploaded itinerary
+    if (result.summary || result.days?.length) {
+      setItinerary((prev) => (prev?.source === 'file'
+        ? prev
+        : { summary: result.summary || '', days: result.days || [], source: 'voice' }))
+    }
+    // The pieces they named, and the ones PACK chose for them, ready to review.
+    // These replace the last recording's pieces; ones picked by hand stay.
+    setAnchorItems((prev) => {
+      const byHand = prev.filter((a) => !a.source)
+      const have = new Set(byHand.map((a) => a.item_id))
+      return [...byHand, ...(result.anchors || []).filter((a) => !have.has(a.item_id))]
+    })
+    // Both recordings are read together, so their limits are the whole list
+    setPackingRules(result.limits || [])
+    setNotFound(result.unmatched || [])
+    setHeard(result.transcript || '')
+  }
+
+  // ── Itinerary ──────────────────────────────────────────────────────
+
+  async function readItinerary(fileList) {
+    const files = Array.from(fileList || [])
+    if (!files.length) return
+    setItineraryError('')
+    setReadingItinerary(true)
+    try {
+      const fd = new FormData()
+      files.forEach((f) => fd.append('files', f))
+      const { data } = await api.post('/api/v1/trips/read-itinerary', fd)
+      const read = data.data
+      // Fill in only what's still empty, so nothing typed is overwritten
+      if (read.destination && !destination.trim()) {
+        setDestination(read.destination)
+        checkDestination(read.destination)
+      }
+      if (read.start_date && !startDate) setStartDate(read.start_date)
+      if (read.end_date && !endDate) setEndDate(read.end_date)
+      if (read.occasions?.length) {
+        setOccasions((prev) => [...prev, ...read.occasions.filter((o) => !prev.includes(o))])
+      }
+      if (!name.trim() && read.destination) {
+        const city = read.destination.split(',')[0].trim()
+        const month = read.start_date
+          ? new Date(`${read.start_date}T12:00:00`).toLocaleString('en', { month: 'long' })
+          : ''
+        setName(month ? `${city} in ${month}` : city)
+      }
+      setItinerary({ summary: read.summary || '', days: read.days || [], source: 'file' })
+    } catch (err) {
+      setItineraryError(err?.response?.data?.detail || "PACK couldn't read that itinerary. Try again, or fill the trip in below.")
+    } finally {
+      setReadingItinerary(false)
+    }
+  }
 
   // ── Bag builder logic ──────────────────────────────────────────────
 
@@ -257,9 +405,11 @@ export default function NewTripPage() {
         destination: destination.trim(),
         start_date: startDate,
         end_date: endDate,
-        climate,
         occasions,
         notes: notes.trim(),
+        itinerary_summary: itinerary?.summary || '',
+        itinerary_days: (itinerary?.days || []).map((d) => ({ date: d.date || null, plans: d.plans })),
+        packing_rules: packingRules,
         bags: bagsPayload,
         reserved_items: reservedItems,
         weight_unit: unit,
@@ -291,6 +441,75 @@ export default function NewTripPage() {
       </div>
 
       <form className={styles.form} onSubmit={handleSubmit} noValidate>
+        {/* Laptops: the trip on the left, what's going in the bag on the right */}
+        <section className={styles.col} aria-labelledby="trip-col">
+        <p className={styles.colLabel} id="trip-col"><span className={styles.colNum}>01</span> The trip</p>
+
+        {/* Itinerary: optional, fills in the rest */}
+        <div className={styles.field}>
+          <label className={styles.label}>Itinerary <span className={styles.labelOptional}>optional</span></label>
+          <p className={styles.inspirationSubtext}>
+            Upload your plans as a PDF or screenshots. PACK fills in the trip and dresses you for each day.
+          </p>
+          {!itinerary && (
+            <div className={`${styles.itineraryOptions} ${voiceActive || readingItinerary ? styles.itineraryOptionsVoice : ''}`}>
+              {!voiceActive && (
+                <div
+                  className={`${styles.uploadZone} ${styles.uploadZoneShort} ${readingItinerary ? styles.uploadZoneBusy : ''}`}
+                  onClick={() => !readingItinerary && itineraryInputRef.current?.click()}
+                  onDrop={(e) => { e.preventDefault(); if (!readingItinerary) readItinerary(e.dataTransfer.files) }}
+                  onDragOver={(e) => e.preventDefault()}
+                  role="button"
+                  tabIndex={0}
+                  aria-disabled={readingItinerary}
+                  onKeyDown={(e) => e.key === 'Enter' && !readingItinerary && itineraryInputRef.current?.click()}
+                  aria-label="Upload an itinerary"
+                >
+                  <span className={styles.uploadZoneText} role={readingItinerary ? 'status' : undefined}>
+                    {readingItinerary ? 'Reading your itinerary...' : 'Drop a PDF or screenshots here or click to browse'}
+                  </span>
+                </div>
+              )}
+              {!readingItinerary && <VoiceTripRecorder onResult={handleVoice} onActiveChange={setVoiceActive} />}
+            </div>
+          )}
+          <input
+            ref={itineraryInputRef}
+            type="file"
+            accept="application/pdf,image/png,image/jpeg,image/webp"
+            multiple
+            className={styles.hiddenInput}
+            onChange={(e) => { readItinerary(e.target.files); e.target.value = '' }}
+          />
+          {itineraryError && <p className={styles.fieldError} role="alert">{itineraryError}</p>}
+          {itinerary && (
+            <div className={styles.itinerary}>
+              {itinerary.summary && <p className={styles.itinerarySummary}>{itinerary.summary}</p>}
+              {itinerary.days.length > 0 && (
+                <ol className={styles.itineraryDays}>
+                  {itinerary.days.map((d, i) => (
+                    <li key={i}>
+                      <span className={styles.itineraryDate}>
+                        {d.date ? new Date(`${d.date}T12:00:00`).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' }) : 'Any day'}
+                      </span>
+                      <span>{d.plans}</span>
+                    </li>
+                  ))}
+                </ol>
+              )}
+              <VoiceTripRecorder compact previousTranscript={heard} onResult={handleVoice} />
+              {heard && (
+                <details className={styles.heard}>
+                  <summary>What PACK heard</summary>
+                  <p>{heard}</p>
+                </details>
+              )}
+              <button type="button" className={styles.textBtn} onClick={() => { setItinerary(null); setHeard(''); setPackingRules([]) }}>
+                Remove itinerary
+              </button>
+            </div>
+          )}
+        </div>
 
         {/* 1. Trip name */}
         <div className={styles.field}>
@@ -311,9 +530,32 @@ export default function NewTripPage() {
             className={styles.input}
             type="text"
             value={destination}
-            onChange={(e) => setDestination(e.target.value)}
+            onChange={(e) => { setDestination(e.target.value); setPlaceCheck(null) }}
+            onBlur={() => checkDestination()}
             placeholder="Paris, France"
+            aria-describedby="destination-check"
           />
+          <div id="destination-check" aria-live="polite">
+            {placeCheck?.status === 'suggest' && (
+              <div className={styles.placeHint}>
+                <span>Did you mean <strong>{placeCheck.suggestion}</strong>?</span>
+                <span className={styles.placeHintActions}>
+                  <button type="button" className={styles.hintBtnPrimary} onClick={acceptSuggestion}>Yes</button>
+                  <button type="button" className={styles.hintBtn} onClick={() => setPlaceCheck({ status: 'kept', typed: destination })}>
+                    Keep &ldquo;{placeCheck.typed}&rdquo;
+                  </button>
+                </span>
+              </div>
+            )}
+            {placeCheck?.status === 'unknown' && (
+              <p className={styles.fieldNote}>
+                We couldn&apos;t find &ldquo;{placeCheck.typed}&rdquo; on the map. Check the spelling, or keep it as it is.
+              </p>
+            )}
+            {placeCheck?.status === 'ok' && placeCheck.label && (
+              <p className={styles.fieldNote}>{placeCheck.label}</p>
+            )}
+          </div>
         </div>
 
         {/* 3. Dates */}
@@ -339,20 +581,12 @@ export default function NewTripPage() {
           </div>
         </div>
 
-        {/* 4. Climate */}
-        <div className={styles.field}>
-          <label className={styles.label}>Climate</label>
-          <select
-            className={styles.select}
-            value={climate}
-            onChange={(e) => setClimate(e.target.value)}
-          >
-            <option value="">Select climate</option>
-            {CLIMATES.map(({ label, value }) => (
-              <option key={value} value={value}>{label}</option>
-            ))}
-          </select>
-        </div>
+        {/* 4. Weather, fetched from the destination and dates */}
+        {(weather.loading || weather.days.length > 0) && (
+          <div className={styles.field}>
+            <TripWeather days={weather.days} place={weather.place} loading={weather.loading} />
+          </div>
+        )}
 
         {/* 5. Occasions */}
         <div className={styles.field}>
@@ -369,7 +603,19 @@ export default function NewTripPage() {
               </button>
             ))}
           </div>
+          <CustomTags
+            values={occasions}
+            onChange={setOccasions}
+            presets={OCCASIONS}
+            placeholder="Add your own, e.g. mehndi"
+            label="Add your own occasion"
+          />
         </div>
+
+        </section>
+
+        <section className={styles.col} aria-labelledby="pack-col">
+        <p className={styles.colLabel} id="pack-col"><span className={styles.colNum}>02</span> What you&apos;re packing</p>
 
         {/* 6. Anchor items */}
         <div className={styles.field}>
@@ -391,6 +637,7 @@ export default function NewTripPage() {
                   </div>
                   <div className={styles.anchorBody}>
                     <p className={styles.anchorName}>{a.name}</p>
+                    {a.reason && <p className={styles.anchorReason}>{a.reason}</p>}
                     <input
                       className={styles.anchorNoteInput}
                       type="text"
@@ -420,6 +667,35 @@ export default function NewTripPage() {
             {anchorItems.length === 0 ? '+ Choose from wardrobe' : '+ Add more items'}
           </button>
         </div>
+
+        {/* Limits from a spoken trip, e.g. only one coat */}
+        {(packingRules.length > 0 || notFound.length > 0) && (
+          <div className={styles.field}>
+            <label className={styles.label}>Your limits</label>
+            {packingRules.length > 0 && (
+              <div className={styles.rules}>
+                {packingRules.map((rule) => (
+                  <span key={rule.category} className={styles.rule} title={rule.said ? `You said: ${rule.said}` : undefined}>
+                    {ruleText(rule)}
+                    <button
+                      type="button"
+                      className={styles.ruleRemove}
+                      onClick={() => setPackingRules((prev) => prev.filter((r) => r.category !== rule.category))}
+                      aria-label={`Remove: ${ruleText(rule)}`}
+                    >
+                      ×
+                    </button>
+                  </span>
+                ))}
+              </div>
+            )}
+            {notFound.length > 0 && (
+              <p className={styles.fieldNote}>
+                PACK couldn&apos;t find {notFound.map((n) => `"${n}"`).join(', ')} in your wardrobe. Add it there, or choose it below.
+              </p>
+            )}
+          </div>
+        )}
 
         {/* 7. Notes */}
         <div className={styles.field}>
@@ -588,7 +864,7 @@ export default function NewTripPage() {
 
         {/* 11. Inspiration upload */}
         <div className={styles.field}>
-          <label className={styles.label}>Style Inspiration</label>
+          <label className={styles.label}>Style Inspiration <span className={styles.labelOptional}>optional</span></label>
           <p className={styles.inspirationSubtext}>
             Drop your Pinterest screenshots, moodboards, or outfit inspo. Your stylist will study the vibe.
           </p>
@@ -649,6 +925,7 @@ export default function NewTripPage() {
         >
           {loading ? 'Creating your trip...' : 'Plan This Trip'}
         </button>
+        </section>
       </form>
 
       <AnimatePresence>

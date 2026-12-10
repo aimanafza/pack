@@ -6,7 +6,11 @@ import { useWardrobe } from '../../hooks/useWardrobe.js'
 import api from '../../utils/api.js'
 import { toGrams, toUnit, useWeightUnit } from '../../utils/weight.js'
 import styles from './UploadModal.module.css'
-import { CATEGORIES, FABRICS, FORMALITIES, OCCASIONS, SEASONS, filterToList, matchOption } from '../../utils/itemFields.js'
+import { CATEGORIES, FABRICS, FORMALITIES, OCCASIONS, SEASONS, filterToList, matchOption, subcategoryHint } from '../../utils/itemFields.js'
+import CustomTags from './CustomTags.jsx'
+import ChoicePills from './ChoicePills.jsx'
+import PhotoGuide from './PhotoGuide.jsx'
+import TakePhotoButton from './TakePhotoButton.jsx'
 
 export default function UploadModal({ onClose }) {
   const { uploadItem } = useWardrobe()
@@ -36,8 +40,6 @@ export default function UploadModal({ onClose }) {
   const [weightInput, setWeightInput] = useState('')
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
-  const [customOccasion, setCustomOccasion] = useState('')
-  const [showCustomOccasion, setShowCustomOccasion] = useState(false)
 
   // AI autofill state
   const [analysing, setAnalysing] = useState(false)
@@ -122,7 +124,9 @@ export default function UploadModal({ onClose }) {
       filled.add('colors')
     }
 
-    const fab = matchOption(result.fabric, FABRICS)
+    // A preset fabric when it is one, otherwise the fabric as the reader named it
+    const named = String(result.fabric || '').trim().toLowerCase()
+    const fab = matchOption(result.fabric, FABRICS) || (['', 'other', 'unknown', 'none'].includes(named) ? '' : named)
     if (fab) { setFabric(fab); filled.add('fabric') }
 
     const formalityFilled = filterToList(result.formality, FORMALITIES)
@@ -168,26 +172,10 @@ export default function UploadModal({ onClose }) {
   }
 
   function toggleOccasion(occ) {
-    if (occ === 'other') {
-      setShowCustomOccasion((prev) => !prev)
-      if (showCustomOccasion) {
-        setOccasions((prev) => prev.filter((o) => !o.startsWith('other:')))
-      }
-      return
-    }
     setOccasions((prev) =>
       prev.includes(occ) ? prev.filter((o) => o !== occ) : [...prev, occ]
     )
     clearAiField('occasions')
-  }
-
-  function handleCustomOccasionKeyDown(e) {
-    if (e.key === 'Enter' && customOccasion.trim()) {
-      e.preventDefault()
-      const val = `other:${customOccasion.trim().toLowerCase()}`
-      if (!occasions.includes(val)) setOccasions((prev) => [...prev, val])
-      setCustomOccasion('')
-    }
   }
 
   function toggleSeason(s) {
@@ -288,6 +276,16 @@ export default function UploadModal({ onClose }) {
                 </span>
               )}
             </div>
+            {!imagePreview && (
+              <div className={styles.cameraRow}>
+                <TakePhotoButton className={styles.cameraBtn} onFiles={handleFiles} />
+              </div>
+            )}
+            {!imagePreview && (
+              <div className={styles.photoGuide}>
+                <PhotoGuide compact />
+              </div>
+            )}
             {analysing && (
               <p className={styles.analysingText}>Analysing item...</p>
             )}
@@ -312,22 +310,17 @@ export default function UploadModal({ onClose }) {
                 />
               </div>
 
+              <div className={styles.field}>
+                <span id="upload-category-label"><AiLabel fieldName="category">Category</AiLabel></span>
+                <ChoicePills
+                  options={CATEGORIES}
+                  value={category}
+                  onChange={(c) => { setCategory(c); clearAiField('category') }}
+                  labelledBy="upload-category-label"
+                />
+              </div>
+
               <div className={styles.row}>
-                <div className={styles.field}>
-                  <AiLabel fieldName="category">Category</AiLabel>
-                  <select
-                    className={styles.select}
-                    value={category}
-                    onChange={(e) => { setCategory(e.target.value); clearAiField('category') }}
-                  >
-                    <option value="">Select</option>
-                    {CATEGORIES.map((c) => (
-                      <option key={c} value={c}>
-                        {c.charAt(0).toUpperCase() + c.slice(1)}
-                      </option>
-                    ))}
-                  </select>
-                </div>
                 <div className={styles.field}>
                   <AiLabel fieldName="subcategory">Subcategory</AiLabel>
                   <input
@@ -335,7 +328,7 @@ export default function UploadModal({ onClose }) {
                     type="text"
                     value={subcategory}
                     onChange={(e) => { setSubcategory(e.target.value); clearAiField('subcategory') }}
-                    placeholder="Shirt, blazer..."
+                    placeholder={subcategoryHint(category)}
                   />
                 </div>
               </div>
@@ -370,19 +363,13 @@ export default function UploadModal({ onClose }) {
               </div>
 
               <div className={styles.field}>
-                <AiLabel fieldName="fabric">Fabric</AiLabel>
-                <select
-                  className={styles.select}
+                <span id="upload-fabric-label"><AiLabel fieldName="fabric">Fabric</AiLabel></span>
+                <ChoicePills
+                  options={FABRICS}
                   value={fabric}
-                  onChange={(e) => { setFabric(e.target.value); clearAiField('fabric') }}
-                >
-                  <option value="">Select</option>
-                  {FABRICS.map((f) => (
-                    <option key={f} value={f}>
-                      {f.charAt(0).toUpperCase() + f.slice(1)}
-                    </option>
-                  ))}
-                </select>
+                  onChange={(f) => { setFabric(f); clearAiField('fabric') }}
+                  labelledBy="upload-fabric-label" customPlaceholder="Add your own, e.g. cashmere" customLabel="Add your own fabric"
+                />
               </div>
 
               <div className={styles.field}>
@@ -399,6 +386,7 @@ export default function UploadModal({ onClose }) {
                     </button>
                   ))}
                 </div>
+                <CustomTags values={formality} onChange={(f) => { setFormality(f); clearAiField('formality') }} presets={FORMALITIES} placeholder="Add your own, e.g. festive" label="Add your own formality" />
               </div>
 
               <div className={styles.field}>
@@ -414,30 +402,8 @@ export default function UploadModal({ onClose }) {
                       {occ}
                     </button>
                   ))}
-                  <button
-                    type="button"
-                    className={`${styles.pill} ${showCustomOccasion ? styles.pillActive : ''}`}
-                    onClick={() => toggleOccasion('other')}
-                  >
-                    other +
-                  </button>
                 </div>
-                {showCustomOccasion && (
-                  <input
-                    className={`${styles.input} ${styles.customOccInput}`}
-                    placeholder="Type occasion, press Enter"
-                    value={customOccasion}
-                    onChange={(e) => setCustomOccasion(e.target.value)}
-                    onKeyDown={handleCustomOccasionKeyDown}
-                    autoFocus
-                  />
-                )}
-                {occasions.filter(o => o.startsWith('other:')).map(o => (
-                  <span key={o} className={styles.tag}>
-                    {o.replace('other:', '')}
-                    <button type="button" className={styles.tagRemove} onClick={() => setOccasions(prev => prev.filter(x => x !== o))}>×</button>
-                  </span>
-                ))}
+                <CustomTags values={occasions} onChange={setOccasions} presets={OCCASIONS} prefix="other:" placeholder="Add your own, e.g. mehndi" label="Add your own occasion" />
               </div>
 
               <div className={styles.field}>

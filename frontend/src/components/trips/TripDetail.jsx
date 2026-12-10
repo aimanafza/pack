@@ -5,15 +5,12 @@ import styles from './TripDetail.module.css'
 import ConfirmModal from '../ui/ConfirmModal.jsx'
 import LookbookSection from '../LookbookSection.jsx'
 import ForwardLink from '../ui/ForwardLink.jsx'
+import CustomTags from '../wardrobe/CustomTags.jsx'
+import TripWeather from './TripWeather.jsx'
 
 const OCCASIONS = [
   'Sightseeing', 'Business meetings', 'Casual days', 'Dinners out',
   'Beach', 'Hiking', 'Formal events', 'Nightlife',
-]
-const CLIMATES = [
-  { label: 'Hot', value: 'hot' }, { label: 'Warm', value: 'warm' },
-  { label: 'Mild', value: 'mild' }, { label: 'Cold', value: 'cold' },
-  { label: 'Variable', value: 'variable' },
 ]
 
 function formatDate(d) {
@@ -307,7 +304,6 @@ function EditTripForm({ trip, onSave, onCancel }) {
   const [destination, setDestination] = useState(trip.destination)
   const [startDate, setStartDate] = useState(trip.start_date)
   const [endDate, setEndDate] = useState(trip.end_date)
-  const [climate, setClimate] = useState(trip.climate || '')
   const [occasions, setOccasions] = useState([...(trip.occasions || [])])
   const [notes, setNotes] = useState(trip.notes || '')
   const [saving, setSaving] = useState(false)
@@ -318,7 +314,7 @@ function EditTripForm({ trip, onSave, onCancel }) {
 
   async function handleSave() {
     setSaving(true)
-    await onSave({ name, destination, start_date: startDate, end_date: endDate, climate, occasions, notes })
+    await onSave({ name, destination, start_date: startDate, end_date: endDate, occasions, notes })
     setSaving(false)
   }
 
@@ -348,16 +344,6 @@ function EditTripForm({ trip, onSave, onCancel }) {
       </div>
 
       <div className={styles.editField}>
-        <label className={styles.editLabel}>Climate</label>
-        <select className={styles.editSelect} value={climate} onChange={(e) => setClimate(e.target.value)}>
-          <option value="">Select climate</option>
-          {CLIMATES.map(({ label, value }) => (
-            <option key={value} value={value}>{label}</option>
-          ))}
-        </select>
-      </div>
-
-      <div className={styles.editField}>
         <label className={styles.editLabel}>Occasions</label>
         <div className={styles.pillGroup}>
           {OCCASIONS.map((occ) => (
@@ -371,6 +357,13 @@ function EditTripForm({ trip, onSave, onCancel }) {
             </button>
           ))}
         </div>
+        <CustomTags
+          values={occasions}
+          onChange={setOccasions}
+          presets={OCCASIONS}
+          placeholder="Add your own, e.g. mehndi"
+          label="Add your own occasion"
+        />
       </div>
 
       <div className={styles.editField}>
@@ -486,12 +479,36 @@ export default function TripDetail({ trip, onGeneratePacking, onUnapproveOutfits
             {/* Left column */}
             <div className={styles.leftCol}>
               <div className={styles.infoTags}>
-                {trip.climate && <span className={styles.infoTag}>{trip.climate}</span>}
                 <span className={styles.infoTag}>{trip.duration_days} days</span>
                 {trip.occasions.map((occ) => (
                   <span key={occ} className={styles.infoTag}>{occ}</span>
                 ))}
               </div>
+
+              {trip.forecast?.length > 0 && (
+                <div className={styles.tripWeather}>
+                  <TripWeather days={trip.forecast} place={trip.place} />
+                </div>
+              )}
+
+              {(trip.itinerary_summary || trip.itinerary_days?.length > 0) && (
+                <div className={styles.tripItinerary}>
+                  <p className={styles.tripItineraryLabel}>Your itinerary</p>
+                  {trip.itinerary_summary && <p className={styles.tripNotes}>{trip.itinerary_summary}</p>}
+                  {trip.itinerary_days?.length > 0 && (
+                    <ol className={styles.tripItineraryDays}>
+                      {trip.itinerary_days.map((d, i) => (
+                        <li key={i}>
+                          <span className={styles.tripItineraryDate}>
+                            {d.date ? new Date(`${d.date}T12:00:00`).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' }) : 'Any day'}
+                          </span>
+                          <span>{d.plans}</span>
+                        </li>
+                      ))}
+                    </ol>
+                  )}
+                </div>
+              )}
 
               {trip.notes && (
                 <p className={styles.tripNotes}>{trip.notes}</p>

@@ -500,3 +500,8 @@
     transition: none;
   }
 }
+
+/* Good and bad photo examples, under the wardrobe step's instructions */
+.photoGuide {
+  margin: var(--space-6) 0 var(--space-2);
+}

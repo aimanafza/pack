@@ -72,6 +72,12 @@
   width: 100%;
 }
 
+/* Inside the app layout, which already gives the page its side space */
+.inApp .page {
+  padding-left: 0;
+  padding-right: 0;
+}
+
 /* ─── Step bar ──────────────────────────────────────────── */
 .progress {
   list-style: none;
@@ -135,6 +141,9 @@
 .stepLayoutWide {
   grid-template-columns: minmax(0, 1fr);
   gap: var(--space-8);
+  /* One centred column, not a left-hugging one with empty space on the right */
+  max-width: 900px;
+  margin: 0 auto;
 }
 
 .stepLayoutWide .stepCopy {

@@ -219,7 +219,7 @@ export default function TripDemo({ active = true }) {
               <Field label="Depart" value={f.dates && 'Fri 14 Nov'} placeholder="dd/mm" />
               <Field label="Return" value={f.dates && 'Sat 15 Nov'} placeholder="dd/mm" />
             </div>
-            <Field label="Climate" value={f.climate && 'Cold'} placeholder="Select climate" />
+            <Field label="Weather" value={f.climate && '9° / 4°, light rain'} placeholder="From your dates" />
             <div className={styles.field}>
               <p className={styles.label}>Occasions</p>
               <div className={styles.pills}>

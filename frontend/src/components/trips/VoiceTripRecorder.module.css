@@ -1,0 +1,179 @@
+/* A tile beside the itinerary drop area, then a live waveform while they speak */
+.recorder {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+/* Matches the drop area next to it: same height, border and ground */
+.tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-3);
+  width: 100%;
+  /* The same height as the drop area beside it */
+  height: 120px;
+  padding: var(--space-4);
+  border: 1.5px dashed var(--color-border-medium);
+  border-radius: var(--radius-lg);
+  background: var(--color-bg-secondary);
+  cursor: pointer;
+  transition: border-color 0.15s, background 0.15s;
+}
+
+.tile:hover {
+  border-color: var(--color-border-dark);
+  background: var(--color-bg-tertiary);
+}
+
+/* The voice button: a rounded square with the waveform icon */
+.iconBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  flex-shrink: 0;
+  border: none;
+  border-radius: var(--radius-lg);
+  background: var(--color-text-primary);
+  color: var(--color-text-inverse);
+}
+
+.hint {
+  font-family: var(--font-body);
+  font-size: 13px;
+  font-weight: 300;
+  text-align: center;
+  color: var(--color-text-tertiary);
+}
+
+/* After a recording: record again to add to it */
+.inline {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-3);
+  align-self: flex-start;
+  min-height: 44px;
+  padding: 0;
+  border: none;
+  background: none;
+  font-family: var(--font-body);
+  font-size: var(--text-xs);
+  font-weight: 500;
+  letter-spacing: var(--tracking-wide);
+  text-transform: uppercase;
+  color: var(--color-text-secondary);
+  cursor: pointer;
+}
+
+.inline:hover {
+  color: var(--color-text-primary);
+}
+
+.iconBtnSmall {
+  width: 36px;
+  height: 36px;
+  border-radius: var(--radius-md);
+}
+
+/* Recording: the waveform, the time, Done */
+.live {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  min-height: 44px;
+}
+
+/* Edge to edge: new readings enter on the right and travel to the left */
+.wave {
+  flex: 1;
+  min-width: 0;
+  height: 28px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  overflow: hidden;
+}
+
+.bar,
+.dot {
+  flex-shrink: 0;
+  width: 3px;
+  border-radius: var(--radius-pill);
+  background: var(--color-text-primary);
+}
+
+.bar {
+  transition: height 0.07s linear;
+}
+
+/* Quiet moments show as dots, like a pause in speech */
+.dot {
+  height: 3px;
+  opacity: 0.45;
+}
+
+.time {
+  font-family: var(--font-body);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+  color: var(--color-text-secondary);
+}
+
+.done {
+  min-height: 44px;
+  padding: 0 var(--space-5);
+  border: none;
+  border-radius: var(--radius-lg);
+  background: var(--color-text-primary);
+  color: var(--color-text-inverse);
+  font-family: var(--font-body);
+  font-size: var(--text-xs);
+  font-weight: 500;
+  letter-spacing: var(--tracking-wide);
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.prompt {
+  margin: 0;
+  font-family: var(--font-body);
+  font-size: var(--text-xs);
+  line-height: 1.5;
+  color: var(--color-text-tertiary);
+}
+
+.listening {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 17px;
+  font-style: italic;
+  color: var(--color-text-secondary);
+  animation: breathe 1.6s ease-in-out infinite;
+}
+
+@keyframes breathe {
+  50% { opacity: 0.5; }
+}
+
+.error {
+  margin: 0;
+  font-family: var(--font-body);
+  font-size: var(--text-xs);
+  color: var(--color-error);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bar {
+    transition: none;
+  }
+
+  .listening {
+    animation: none;
+  }
+}

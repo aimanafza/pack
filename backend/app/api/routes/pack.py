@@ -1,3 +1,4 @@
+import logging
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel
 from typing import Optional
@@ -8,10 +9,12 @@ from app.models.item import WardrobeItem
 from app.models.trip import Trip, PackingList, Outfit, PackingItem, DesignRationale
 from app.api.deps import get_current_user
 from app.services.claude_service import generate_packing_list
+from app.services.trip_service import refresh_trip_weather, weather_is_stale
 from app.api.errors import friendly_error
 from datetime import datetime
 
 router = APIRouter()
+logger = logging.getLogger(__name__)
 limiter = Limiter(key_func=get_remote_address)
 
 
@@ -46,6 +49,28 @@ def validate_against_wardrobe(outfit_items: list, wardrobe_ids: set) -> list:
     return valid
 
 
+def _broken_rules(raw: dict, trip: Trip, wardrobe_by_id: dict) -> list:
+    """Which of the traveller's limits a packing list breaks, in words, e.g.
+    "2 outerwear pieces, the limit is 1". Each piece counts once across the trip."""
+    rules = getattr(trip, "packing_rules", None) or []
+    if not rules:
+        return []
+    used: dict = {}
+    for outfit in (raw or {}).get("outfits", []) or []:
+        for item in outfit.get("items", []) or []:
+            if not isinstance(item, dict):
+                continue
+            piece = wardrobe_by_id.get(str(item.get("id") or item.get("wardrobe_item_id") or ""))
+            if piece:
+                used.setdefault((piece.category or "").lower(), set()).add(str(piece.id))
+    broken = []
+    for rule in rules:
+        count = len(used.get(rule.category, set()))
+        if count > rule.max_count:
+            broken.append(f"{count} {rule.category} pieces, the limit is {rule.max_count}")
+    return broken
+
+
 # ── Route ──────────────────────────────────────────────────────────────────
 
 @router.post("/suggest")
@@ -59,6 +84,11 @@ async def suggest_packing_list(
     if not trip or trip.user_id != current_user.id:
         raise HTTPException(status_code=404, detail="Trip not found")
 
+    # Style for the latest weather at the destination
+    if weather_is_stale(trip):
+        await refresh_trip_weather(trip)
+        await trip.save()
+
     wardrobe = await WardrobeItem.find(WardrobeItem.user_id == current_user.id).to_list()
     preferences = current_user.preferences.model_dump()
     style_dna = current_user.style_dna.model_dump() if current_user.style_dna else None
@@ -69,6 +99,16 @@ async def suggest_packing_list(
 
     try:
         raw = await generate_packing_list(trip, wardrobe, preferences=preferences, style_dna=style_dna)
+        # The traveller's limits ("only one coat") are hard rules: if any is broken,
+        # ask once more, naming exactly what went over
+        broken = _broken_rules(raw, trip, wardrobe_by_id)
+        if broken:
+            logger.info("Packing list broke the traveller's limits, asking again: %s", broken)
+            correction = (
+                "\n\nYOUR LAST LIST BROKE THE TRAVELLER'S LIMITS: " + "; ".join(broken)
+                + ". Plan again and keep within every limit."
+            )
+            raw = await generate_packing_list(trip, wardrobe, preferences=preferences, style_dna=style_dna, correction=correction)
     except Exception as e:
         raise friendly_error("Packing list", "Your packing list didn't come together just now. Try again in a minute.") from e
 

@@ -7,6 +7,8 @@ import BulkItemEditor from '../components/wardrobe/BulkItemEditor.jsx'
 import ConfirmModal from '../components/ui/ConfirmModal.jsx'
 import styles from '../components/wardrobe/BulkUpload.module.css'
 import BackLink from '../components/ui/BackLink.jsx'
+import PhotoGuide from '../components/wardrobe/PhotoGuide.jsx'
+import TakePhotoButton from '../components/wardrobe/TakePhotoButton.jsx'
 
 const plural = (n, word) => `${n} ${n === 1 ? word : `${word}s`}`
 
@@ -90,6 +92,7 @@ export default function BulkUploadPage() {
           <button className={styles.btnOutline} type="button" onClick={() => fileInputRef.current?.click()}>
             Add photos
           </button>
+          <TakePhotoButton className={styles.btnOutline} onFiles={startUploads} />
           {fromOnboarding && (
             <Link to="/onboarding?step=tour" className={styles.btnPrimary}>Continue setting up</Link>
           )}
@@ -103,6 +106,12 @@ export default function BulkUploadPage() {
           onChange={(e) => { startUploads(e.target.files); e.target.value = '' }}
         />
       </header>
+
+      {counts.total === 0 && (
+        <div className={styles.photoGuide}>
+          <PhotoGuide />
+        </div>
+      )}
 
       {counts.total > 0 && (
         <div className={styles.progress} aria-live="polite">

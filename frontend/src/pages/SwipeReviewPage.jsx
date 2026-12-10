@@ -188,13 +188,11 @@ export default function SwipeReviewPage() {
   function handleTouchStart(e) {
     if (restylePhase === 'loading') return
     const touch = e.touches[0]
-    // Only trigger outfit swipe from the LEFT column (avatar area).
-    // Right column touch events are owned by the carousel (stopPropagation).
-    const frameEl = frameRef.current
-    if (frameEl) {
-      const rect = frameEl.getBoundingClientRect()
-      const relX = touch.clientX - rect.left
-      if (relX > rect.width * 0.5) return   // right column — ignore
+    // Only the look's photo swipes between outfits. The notes beside it (below it on
+    // a phone) scroll as normal, and the item carousel handles its own swipes.
+    if (!e.target.closest?.(`.${styles.leftCol}`)) {
+      swipeRef.current = { startX: 0, startY: 0, locked: 'vertical' }
+      return
     }
     swipeRef.current = { startX: touch.clientX, startY: touch.clientY, locked: null }
   }
@@ -352,7 +350,8 @@ export default function SwipeReviewPage() {
   }
 
   const dayNumber = currentIndex + 1
-  const dayLabel = outfit.day_label || outfit.name || ''
+  // The stylist often starts its label with its own "Day 2"; we already show the day number
+  const dayLabel = (outfit.day_label || outfit.name || '').replace(/^\s*day\s*\d+\s*[—–:·-]?\s*/i, '')
   const occasion = outfit.occasion_tag || outfit.occasion || ''
   const rationale = outfit.design_rationale
   const gaps = outfit.style_gaps || []
