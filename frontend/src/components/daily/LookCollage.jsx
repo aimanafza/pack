@@ -14,10 +14,46 @@ const MAIN_ORDER = { top: 0, dress: 0, bottom: 1 }
 const NUDGE = 2      // % per arrow key press
 const MIN_SIZE = 8   // smallest a piece can get, % of the board width
 
-function Photo({ item }) {
+// Wardrobe photos often carry empty space around the piece. Cloudinary trims that edge
+// (never the piece), so the collage shows the clothes, and a board box is the piece itself.
+function trimmed(url) {
+  if (!url || !url.includes('res.cloudinary.com/') || !url.includes('/image/upload/') || url.includes('e_trim')) return url
+  return url.replace('/image/upload/', '/image/upload/e_trim:10/')
+}
+
+function Photo({ item, onRatio }) {
+  // Reports the photo's own proportions, so a board piece can be sized to the photo
+  const report = (img) => {
+    if (img?.naturalWidth && img.naturalHeight) onRatio?.(item.id, img.naturalWidth / img.naturalHeight)
+  }
   return item.image_url
-    ? <img src={item.image_url} alt={item.name} className={styles.photo} loading="lazy" draggable="false" />
+    ? (
+      <img
+        src={trimmed(item.image_url)}
+        alt={item.name}
+        className={styles.photo}
+        loading="lazy"
+        draggable="false"
+        ref={(img) => img?.complete && report(img)}
+        onLoad={(e) => report(e.currentTarget)}
+      />
+    )
     : <span className={styles.name}>{item.name}</span>
+}
+
+// Shrinks a spot to the photo's proportions, centred where it was, so the box (and
+// what can be grabbed) is the photo itself rather than the empty space around it
+function fitToPhoto(spot, ratio, stage) {
+  if (!spot || !ratio || !stage.w || !stage.h) return spot
+  const pw = (spot.w * stage.w) / 100
+  const ph = (spot.h * stage.h) / 100
+  if (!pw || !ph) return spot
+  const w = pw / ph > ratio ? ph * ratio : pw
+  const h = pw / ph > ratio ? ph : pw / ratio
+  if (Math.abs(w - pw) < 0.5 && Math.abs(h - ph) < 0.5) return spot
+  const nw = (w / stage.w) * 100
+  const nh = (h / stage.h) * 100
+  return { ...spot, x: spot.x + (spot.w - nw) / 2, y: spot.y + (spot.h - nh) / 2, w: nw, h: nh }
 }
 
 function clamp(v, min, max) {
@@ -36,6 +72,9 @@ export default function LookCollage({
   const [selected, setSelected] = useState(null) // the piece showing its resize handle
   const [defaults, setDefaults] = useState({})   // PACK's own layout, measured, in %
   const [spots, setSpots] = useState({})         // what is on screen right now
+  const [ratios, setRatios] = useState({})       // each photo's width / height
+  const [stageSize, setStageSize] = useState({ w: 0, h: 0 })
+  const noteRatio = (id, ratio) => setRatios((r) => (Math.abs((r[id] || 0) - ratio) < 0.001 ? r : { ...r, [id]: ratio }))
   const spotsRef = useRef({})
   useEffect(() => { spotsRef.current = spots }, [spots])
 
@@ -49,6 +88,7 @@ export default function LookCollage({
     const measure = () => {
       const stage = stageRef.current?.getBoundingClientRect()
       if (!stage?.width || !stage?.height) return
+      setStageSize((prev) => (prev.w === stage.width && prev.h === stage.height ? prev : { w: stage.width, h: stage.height }))
       const next = {}
       for (const item of items) {
         const r = cellRefs.current[item.id]?.getBoundingClientRect()
@@ -75,12 +115,12 @@ export default function LookCollage({
     if (drag.current) return
     const next = {}
     for (const item of items) {
-      const spot = board?.[item.id] || defaults[item.id]
+      const spot = fitToPhoto(board?.[item.id] || defaults[item.id], ratios[item.id], stageSize)
       if (spot) next[item.id] = spot
     }
     setSpots(next)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ids, board, defaults])
+  }, [ids, board, defaults, ratios, stageSize])
 
   const topZ = useMemo(() => Math.max(1, ...Object.values(spots).map((s) => s.z || 1)), [spots])
 
@@ -291,7 +331,7 @@ export default function LookCollage({
                     onKeyDown: (e) => onKeyDown(e, item.id),
                   } : {})}
                 >
-                  <Photo item={item} />
+                  <Photo item={item} onRatio={noteRatio} />
                   {editable && selected === item.id && (
                     <span
                       className={styles.handle}
