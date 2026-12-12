@@ -1,5 +1,6 @@
 import { useEffect, useState, useRef } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { hasContent, useTripInProgress } from '../store/tripInProgress.js'
 import { AnimatePresence } from 'framer-motion'
 import { useTrips } from '../hooks/useTrips.js'
 import api from '../utils/api.js'
@@ -11,6 +12,8 @@ import BackLink from '../components/ui/BackLink.jsx'
 import CustomTags from '../components/wardrobe/CustomTags.jsx'
 import TripWeather from '../components/trips/TripWeather.jsx'
 import VoiceTripRecorder from '../components/trips/VoiceTripRecorder.jsx'
+import { addDays, isoDay } from '../utils/planDays.js'
+import { isHeic, isImageFile, normalizeImage, normalizeImages } from '../utils/images.js'
 
 const OCCASIONS = [
   'Sightseeing',
@@ -55,6 +58,10 @@ const BAG_TYPES = [
 ]
 
 const MAX_IMAGES = 5
+// A trip starts today at the earliest and up to a year ahead (the server checks the same)
+const START_AHEAD_DAYS = 365
+// Real forecasts reach this many days ahead; later days are last year's weather
+const FORECAST_DAYS = 16
 
 let bagCounter = 0
 
@@ -80,42 +87,87 @@ export default function NewTripPage() {
   const unit = useWeightUnit()
   const fileInputRef = useRef(null)
 
-  const [name, setName] = useState('')
-  const [destination, setDestination] = useState('')
-  const [startDate, setStartDate] = useState('')
-  const [endDate, setEndDate] = useState('')
-  const [occasions, setOccasions] = useState([])
-  const [notes, setNotes] = useState('')
-  const [inspirationFiles, setInspirationFiles] = useState([])
-  const [inspirationPreviews, setInspirationPreviews] = useState([])
+  // A trip already under way (left for another page, or opened from drafts) carries on
+  const [saved] = useState(() => {
+    const trip = useTripInProgress.getState()
+    return { form: trip.current() || {}, files: trip.inspirationFiles, previews: trip.inspirationPreviews }
+  })
+  const drafted = useTripInProgress((s) => s.drafted)
+  const [name, setName] = useState(saved.form.name || '')
+  const [destination, setDestination] = useState(saved.form.destination || '')
+  const [startDate, setStartDate] = useState(saved.form.startDate || '')
+  const [endDate, setEndDate] = useState(saved.form.endDate || '')
+  const [occasions, setOccasions] = useState(saved.form.occasions || [])
+  const [notes, setNotes] = useState(saved.form.notes || '')
+  const [inspirationFiles, setInspirationFiles] = useState(saved.files)
+  const [inspirationPreviews, setInspirationPreviews] = useState(saved.previews)
+  const [inspoLink, setInspoLink] = useState('')
+  const [linkLoading, setLinkLoading] = useState(false)
+  const [inspoNote, setInspoNote] = useState('')
+  // From a draft: photos aren't kept in drafts, so ask for them again
+  const [photosToReadd] = useState(() => (!saved.files.length && saved.form.inspirationCount) || 0)
 
   // Bags
-  const [bags, setBags] = useState([])
-  const [reservedItems, setReservedItems] = useState([])
-  const [newReservedName, setNewReservedName] = useState('')
-  const [newReservedWeight, setNewReservedWeight] = useState('')
+  const [bags, setBags] = useState(saved.form.bags || [])
+  const [reservedItems, setReservedItems] = useState(saved.form.reservedItems || [])
+  const [newReservedName, setNewReservedName] = useState(saved.form.newReservedName || '')
+  const [newReservedWeight, setNewReservedWeight] = useState(saved.form.newReservedWeight || '')
 
   // Anchor items
-  const [anchorItems, setAnchorItems] = useState([])
+  const [anchorItems, setAnchorItems] = useState(saved.form.anchorItems || [])
   const [showPickerModal, setShowPickerModal] = useState(false)
 
   // Itinerary (optional): read from a PDF or screenshots, then kept with the trip
   const itineraryInputRef = useRef(null)
-  const [itinerary, setItinerary] = useState(null) // { summary, days: [{ date, plans }] }
+  const [itinerary, setItinerary] = useState(saved.form.itinerary || null) // { summary, days: [{ date, plans }] }
   const [readingItinerary, setReadingItinerary] = useState(false)
   const [itineraryError, setItineraryError] = useState('')
   // From a spoken trip: limits like "only one coat", what PACK heard, and pieces it couldn't find
-  const [packingRules, setPackingRules] = useState([])
+  const [packingRules, setPackingRules] = useState(saved.form.packingRules || [])
   const [voiceActive, setVoiceActive] = useState(false)
-  const [heard, setHeard] = useState('')
-  const [notFound, setNotFound] = useState([])
+  const [heard, setHeard] = useState(saved.form.heard || '')
+  const [notFound, setNotFound] = useState(saved.form.notFound || [])
 
   // Is the destination a real place? { status: ok | suggest | unknown | kept, ... }
-  const [placeCheck, setPlaceCheck] = useState(null)
+  const [placeCheck, setPlaceCheck] = useState(saved.form.placeCheck || null)
   const [weather, setWeather] = useState({ days: [], place: null, loading: false })
 
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
+
+  // Keep the trip as it's filled in, so it's still here after visiting another page
+  const firstRun = useRef(true)
+  useEffect(() => {
+    if (firstRun.current) { firstRun.current = false; return }
+    if (loading) return
+    const form = {
+      name, destination, startDate, endDate, occasions, notes, bags, reservedItems,
+      newReservedName, newReservedWeight, anchorItems, itinerary, packingRules, heard, notFound,
+      placeCheck, inspirationCount: inspirationFiles.length,
+    }
+    const trip = useTripInProgress.getState()
+    if (!hasContent(form) && !trip.draftId) { trip.clear(); return }
+    trip.update(form, { inspirationFiles, inspirationPreviews })
+  }, [name, destination, startDate, endDate, occasions, notes, bags, reservedItems, newReservedName,
+    newReservedWeight, anchorItems, itinerary, packingRules, heard, notFound, placeCheck,
+    inspirationFiles, inspirationPreviews, loading])
+
+  // Back to Plan: the trip so far goes to drafts, to finish another time
+  async function leave(e) {
+    e.preventDefault()
+    const trip = useTripInProgress.getState()
+    let note = ''
+    if (hasContent(trip.current())) {
+      try {
+        await trip.moveToDrafts()
+        note = 'saved'
+      } catch {
+        note = 'failed'
+      }
+    }
+    if (note !== 'failed') trip.clear()
+    navigate('/plan', { state: { leftNewTrip: true, draftNote: note } })
+  }
 
   // ── Destination: spelling check, then the weather for each day ─────
 
@@ -136,7 +188,22 @@ export default function NewTripPage() {
   }
 
   const placeConfirmed = placeCheck?.status === 'ok'
-  const datesValid = startDate && endDate && endDate >= startDate
+  const today = isoDay(new Date())
+  const lastStart = addDays(today, START_AHEAD_DAYS)
+  const dateProblem =
+    startDate && startDate < today ? 'Pick a departure date from today onwards.'
+      : startDate && startDate > lastStart ? 'Trips can be planned up to a year ahead. Pick an earlier departure.'
+        : startDate && endDate && endDate < startDate ? 'Pick a return date on or after your departure.'
+          : ''
+  const datesValid = startDate && endDate && !dateProblem
+  // Any day past the forecast window is an estimate from last year's weather
+  const estimated = datesValid && endDate >= addDays(today, FORECAST_DAYS)
+
+  function changeStart(value) {
+    setStartDate(value)
+    // Keep the return on or after the new departure
+    if (value && endDate && endDate < value) setEndDate(value)
+  }
 
   useEffect(() => {
     if (!placeConfirmed || !datesValid) {
@@ -234,11 +301,13 @@ export default function NewTripPage() {
   // ── Itinerary ──────────────────────────────────────────────────────
 
   async function readItinerary(fileList) {
-    const files = Array.from(fileList || [])
-    if (!files.length) return
+    const picked = Array.from(fileList || [])
+    if (!picked.length) return
     setItineraryError('')
     setReadingItinerary(true)
     try {
+      // iPhone screenshots (HEIC) become JPEGs the reader understands; PDFs pass through
+      const files = await Promise.all(picked.map((f) => (isHeic(f) ? normalizeImage(f) : f)))
       const fd = new FormData()
       files.forEach((f) => fd.append('files', f))
       const { data } = await api.post('/api/v1/trips/read-itinerary', fd)
@@ -293,6 +362,22 @@ export default function NewTripPage() {
     setBags((prev) => prev.filter((b) => b.bag_id !== bag_id))
   }
 
+  // "Limit kg" or "No limit". Choosing a limit fills in the bag type's usual
+  // limit and empty weight (7 and 2 kg for a carry-on) when nothing is set yet
+  function chooseBagLimit(bag_id, limited) {
+    setBags((prev) => prev.map((b) => {
+      if (b.bag_id !== bag_id) return b
+      if (!limited) return { ...b, no_limit: true }
+      const typeObj = BAG_TYPES.find((t) => t.type === b.bag_type)
+      return {
+        ...b,
+        no_limit: false,
+        weight_limit: Number(b.weight_limit) > 0 ? b.weight_limit : toUnit(typeObj.defaultLimit * 1000, unit),
+        empty_weight: b.empty_weight !== '' && b.empty_weight != null ? b.empty_weight : toUnit(typeObj.defaultEmpty * 1000, unit),
+      }
+    }))
+  }
+
   function updateBag(bag_id, field, value) {
     setBags((prev) =>
       prev.map((b) => (b.bag_id === bag_id ? { ...b, [field]: value } : b))
@@ -336,10 +421,9 @@ export default function NewTripPage() {
     )
   }
 
-  function handleInspirationChange(e) {
-    const picked = Array.from(e.target.files || [])
+  async function addInspiration(picked) {
     const available = MAX_IMAGES - inspirationFiles.length
-    const toAdd = picked.slice(0, available)
+    const toAdd = await normalizeImages(picked.filter(isImageFile).slice(0, available))
     if (!toAdd.length) return
     setInspirationFiles((prev) => [...prev, ...toAdd])
     toAdd.forEach((file) => {
@@ -348,7 +432,63 @@ export default function NewTripPage() {
         setInspirationPreviews((prev) => [...prev, { src: ev.target.result, name: file.name }])
       reader.readAsDataURL(file)
     })
+  }
+
+  async function handleInspirationChange(e) {
+    const picked = Array.from(e.target.files || [])
     e.target.value = ''
+    await addInspiration(picked)
+  }
+
+  // "Copy image" on Pinterest or anywhere, then paste (Cmd/Ctrl+V) on this page
+  const addInspirationRef = useRef(addInspiration)
+  addInspirationRef.current = addInspiration
+  useEffect(() => {
+    function onPaste(e) {
+      const images = Array.from(e.clipboardData?.files || []).filter(isImageFile)
+      if (!images.length) return
+      e.preventDefault()
+      setInspoNote('')
+      addInspirationRef.current(images)
+    }
+    document.addEventListener('paste', onPaste)
+    return () => document.removeEventListener('paste', onPaste)
+  }, [])
+
+  // The Paste image button: reads a copied image straight from the clipboard
+  async function pasteInspiration() {
+    setInspoNote('')
+    try {
+      const items = await navigator.clipboard.read()
+      const files = []
+      for (const item of items) {
+        const type = item.types.find((t) => t.startsWith('image/'))
+        if (type) files.push(new File([await item.getType(type)], `pasted.${type.split('/')[1]}`, { type }))
+      }
+      if (files.length) return addInspiration(files)
+      setInspoNote('No image is copied. Right-click a picture, choose Copy image, then press Paste image.')
+    } catch {
+      setInspoNote('Your browser blocked reading the clipboard. Press Cmd+V (Ctrl+V on Windows) on this page instead.')
+    }
+  }
+
+  // "Copy image address": PACK fetches the picture from the link
+  async function addInspirationLink(e) {
+    e.preventDefault()
+    const url = inspoLink.trim()
+    if (!url) return
+    setInspoNote('')
+    setLinkLoading(true)
+    try {
+      const { data } = await api.post('/api/v1/uploads/image-from-link', { url }, { responseType: 'blob' })
+      await addInspiration([new File([data], 'linked-image.jpg', { type: 'image/jpeg' })])
+      setInspoLink('')
+    } catch (err) {
+      let detail = ''
+      try { detail = JSON.parse(await err.response?.data?.text?.())?.detail } catch { /* not JSON */ }
+      setInspoNote(detail || "PACK couldn't open that link. Check it's an image address, then try again.")
+    }
+    setLinkLoading(false)
   }
 
   function removeInspiration(idx) {
@@ -356,19 +496,9 @@ export default function NewTripPage() {
     setInspirationPreviews((prev) => prev.filter((_, i) => i !== idx))
   }
 
-  function handleDrop(e) {
+  async function handleDrop(e) {
     e.preventDefault()
-    const dropped = Array.from(e.dataTransfer.files).filter((f) => f.type.startsWith('image/'))
-    const available = MAX_IMAGES - inspirationFiles.length
-    const toAdd = dropped.slice(0, available)
-    if (!toAdd.length) return
-    setInspirationFiles((prev) => [...prev, ...toAdd])
-    toAdd.forEach((file) => {
-      const reader = new FileReader()
-      reader.onload = (ev) =>
-        setInspirationPreviews((prev) => [...prev, { src: ev.target.result, name: file.name }])
-      reader.readAsDataURL(file)
-    })
+    await addInspiration(Array.from(e.dataTransfer.files))
   }
 
   // ── Anchor items ───────────────────────────────────────────────────
@@ -403,6 +533,10 @@ export default function NewTripPage() {
     e.preventDefault()
     if (!name.trim() || !destination.trim() || !startDate || !endDate) {
       setError('Fill in the trip name, destination, and dates to continue.')
+      return
+    }
+    if (dateProblem) {
+      setError(dateProblem)
       return
     }
 
@@ -443,6 +577,10 @@ export default function NewTripPage() {
         api.post(`/api/v1/trips/${trip.id}/inspiration/analyze`).catch(() => {})
       }
 
+      // Planned: the trip in progress (and its draft) is done with
+      const progress = useTripInProgress.getState()
+      if (progress.draftId) api.delete(`/api/v1/trip-drafts/${progress.draftId}`).catch(() => {})
+      progress.clear()
       navigate(`/trips/${trip.id}`)
     } catch {
       setError('Could not create trip. Check your connection and try again.')
@@ -455,9 +593,19 @@ export default function NewTripPage() {
   return (
     <div className={styles.page}>
       <div className={styles.header}>
-        <BackLink to="/plan" className={styles.back}>Plan</BackLink>
+        <BackLink onClick={leave} className={styles.back}>Plan</BackLink>
         <p className={styles.pageLabel}>New Trip</p>
         <h1 className={styles.headline}>Where are you going?</h1>
+        {drafted && (
+          <p className={`${styles.dateNote} ${styles.draftNote}`} role="status">
+            Saved to your drafts while you were away. Carry on here, or finish it later from Plan.
+          </p>
+        )}
+        {photosToReadd > 0 && inspirationFiles.length === 0 && (
+          <p className={`${styles.dateNote} ${styles.draftNote}`}>
+            Your trip is back as you left it. Add your inspiration photos again: drafts keep everything but photos.
+          </p>
+        )}
       </div>
 
       <form className={styles.form} onSubmit={handleSubmit} noValidate>
@@ -496,7 +644,7 @@ export default function NewTripPage() {
           <input
             ref={itineraryInputRef}
             type="file"
-            accept="application/pdf,image/png,image/jpeg,image/webp"
+            accept="application/pdf,image/png,image/jpeg,image/webp,image/heic,image/heif,.heic,.heif"
             multiple
             className={styles.hiddenInput}
             onChange={(e) => { readItinerary(e.target.files); e.target.value = '' }}
@@ -586,7 +734,10 @@ export default function NewTripPage() {
               className={styles.input}
               type="date"
               value={startDate}
-              onChange={(e) => setStartDate(e.target.value)}
+              min={today}
+              max={lastStart}
+              aria-invalid={!!dateProblem && dateProblem !== 'Pick a return date on or after your departure.'}
+              onChange={(e) => changeStart(e.target.value)}
             />
           </div>
           <div className={styles.field}>
@@ -595,16 +746,25 @@ export default function NewTripPage() {
               className={styles.input}
               type="date"
               value={endDate}
-              min={startDate}
+              min={startDate || today}
               onChange={(e) => setEndDate(e.target.value)}
             />
           </div>
         </div>
+        {dateProblem && <p className={styles.fieldError} role="alert">{dateProblem}</p>}
+        {!dateProblem && estimated && (
+          <p className={styles.dateNote}>
+            {startDate >= addDays(today, FORECAST_DAYS) ? 'This trip is' : 'Part of this trip is'} more
+            than two weeks away, past what forecasts can see. Its weather is an estimate from the same
+            dates last year, and PACK packs layers that work a few degrees either side. The real
+            forecast replaces it once your dates come into range.
+          </p>
+        )}
 
         {/* 4. Weather, fetched from the destination and dates */}
         {(weather.loading || weather.days.length > 0) && (
           <div className={styles.field}>
-            <TripWeather days={weather.days} place={weather.place} loading={weather.loading} />
+            <TripWeather days={weather.days} place={weather.place} loading={weather.loading} note={false} />
           </div>
         )}
 
@@ -763,24 +923,39 @@ export default function NewTripPage() {
                     <div className={styles.bagRowIcon}>
                       {Icon && <Icon size={0.38} style={{ color: 'var(--color-text-secondary)' }} />}
                     </div>
-                    <div className={styles.bagRowName}>
-                      <span className={styles.bagRowLabel}>{b.label}</span>
+                    <span className={styles.bagRowLabel}>{b.label}</span>
+                    <div className={styles.limitChoice} role="group" aria-label={`${b.label} weight limit`}>
                       <button
                         type="button"
-                        className={`${styles.noLimitPill} ${b.no_limit ? styles.noLimitPillOn : ''}`}
+                        className={`${styles.limitOption} ${!b.no_limit ? styles.limitOptionOn : ''}`}
+                        aria-pressed={!b.no_limit}
+                        onClick={() => chooseBagLimit(b.bag_id, true)}
+                      >
+                        Limit {unit}
+                      </button>
+                      <button
+                        type="button"
+                        className={`${styles.limitOption} ${b.no_limit ? styles.limitOptionOn : ''}`}
                         aria-pressed={!!b.no_limit}
-                        onClick={() => updateBag(b.bag_id, 'no_limit', !b.no_limit)}
+                        onClick={() => chooseBagLimit(b.bag_id, false)}
                       >
                         No limit
                       </button>
                     </div>
-                    {b.no_limit ? (
-                      <span className={styles.bagNoLimit}>No weight limit</span>
-                    ) : (
+                    <button
+                      type="button"
+                      className={styles.bagRemove}
+                      onClick={() => removeBag(b.bag_id)}
+                      aria-label={`Remove ${b.label}`}
+                    >
+                      ×
+                    </button>
+                    {!b.no_limit && (
                     <div className={styles.bagRowInputs}>
                       <div className={styles.bagInputGroup}>
-                        <label className={styles.bagInputLabel}>Limit {unit}</label>
+                        <label className={styles.bagInputLabel} htmlFor={`limit-${b.bag_id}`}>Limit {unit}</label>
                         <input
+                          id={`limit-${b.bag_id}`}
                           className={styles.bagInput}
                           type="number"
                           min="0"
@@ -790,8 +965,9 @@ export default function NewTripPage() {
                         />
                       </div>
                       <div className={styles.bagInputGroup}>
-                        <label className={styles.bagInputLabel}>Empty {unit}</label>
+                        <label className={styles.bagInputLabel} htmlFor={`empty-${b.bag_id}`}>Empty {unit}</label>
                         <input
+                          id={`empty-${b.bag_id}`}
                           className={styles.bagInput}
                           type="number"
                           min="0"
@@ -801,18 +977,10 @@ export default function NewTripPage() {
                         />
                       </div>
                       <span className={`${styles.bagAvail} ${isNegative ? styles.bagAvailError : ''}`}>
-                        = {formatWeight(b.availG, unit)}
+                        = {formatWeight(b.availG, unit)} for clothes
                       </span>
                     </div>
                     )}
-                    <button
-                      type="button"
-                      className={styles.bagRemove}
-                      onClick={() => removeBag(b.bag_id)}
-                      aria-label={`Remove ${b.label}`}
-                    >
-                      ×
-                    </button>
                   </div>
                 )
               })}
@@ -907,7 +1075,7 @@ export default function NewTripPage() {
         <div className={styles.field}>
           <label className={styles.label}>Style Inspiration <span className={styles.labelOptional}>optional</span></label>
           <p className={styles.inspirationSubtext}>
-            Drop your Pinterest screenshots, moodboards, or outfit inspo. Your stylist will study the vibe.
+            Pinterest pins, screenshots or moodboards. Drop them in, paste a copied image, or paste its image address.
           </p>
 
           {inspirationPreviews.length > 0 && (
@@ -947,10 +1115,34 @@ export default function NewTripPage() {
             </div>
           )}
 
+          {canAddMore && (
+            <div className={styles.inspoLinkRow}>
+              <label htmlFor="inspo-link" className={styles.srOnly}>Image address</label>
+              <input
+                id="inspo-link"
+                type="url"
+                inputMode="url"
+                className={styles.input}
+                placeholder="Paste an image address"
+                value={inspoLink}
+                onChange={(e) => setInspoLink(e.target.value)}
+                onKeyDown={(e) => e.key === 'Enter' && addInspirationLink(e)}
+                disabled={linkLoading}
+              />
+              <button type="button" className={styles.inspoBtn} onClick={addInspirationLink} disabled={linkLoading || !inspoLink.trim()}>
+                {linkLoading ? 'Adding...' : 'Add'}
+              </button>
+              <button type="button" className={styles.inspoBtn} onClick={pasteInspiration}>
+                Paste image
+              </button>
+            </div>
+          )}
+          {inspoNote && <p className={styles.inspoNote} role="status">{inspoNote}</p>}
+
           <input
             ref={fileInputRef}
             type="file"
-            accept="image/jpeg,image/png,image/webp"
+            accept="image/jpeg,image/png,image/webp,image/heic,image/heif,.heic,.heif"
             multiple
             className={styles.fileInput}
             onChange={handleInspirationChange}
@@ -962,7 +1154,7 @@ export default function NewTripPage() {
         <button
           type="submit"
           className={styles.btnSubmit}
-          disabled={loading || !name.trim() || !destination.trim() || !startDate || !endDate}
+          disabled={loading || !name.trim() || !destination.trim() || !datesValid}
         >
           {loading ? 'Creating your trip...' : 'Plan This Trip'}
         </button>

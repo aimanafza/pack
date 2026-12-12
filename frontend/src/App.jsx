@@ -4,6 +4,8 @@ import useStore from './store/index.js'
 import api from './utils/api.js'
 import PageWrapper from './components/layout/PageWrapper.jsx'
 import ScrollToTop from './components/ScrollToTop.jsx'
+import LocationExplainer from './components/location/LocationExplainer.jsx'
+import TripDraftWatcher from './components/trips/TripDraftWatcher.jsx'
 
 import LandingPage from './pages/LandingPage.jsx'
 import PrivacyPage from './pages/PrivacyPage.jsx'
@@ -18,6 +20,7 @@ import PlanPage from './pages/PlanPage.jsx'
 import NewTripPage from './pages/NewTripPage.jsx'
 import TripDetailPage from './pages/TripDetailPage.jsx'
 import ProfilePage from './pages/ProfilePage.jsx'
+import SettingsPage from './pages/SettingsPage.jsx'
 import StyleDNAPage from './pages/StyleDNAPage.jsx'
 import PackingPage from './pages/PackingPage.jsx'
 import SwipeReviewPage from './pages/SwipeReviewPage.jsx'
@@ -79,6 +82,8 @@ export default function App() {
   return (
     <BrowserRouter>
       <ScrollToTop />
+      <LocationExplainer />
+      <TripDraftWatcher />
       <Routes>
         <Route path="/" element={<LandingPage />} />
         <Route path="/register" element={<RegisterPage />} />
@@ -104,6 +109,7 @@ export default function App() {
         <Route path="/trips/new" element={<WithLayout><NewTripPage /></WithLayout>} />
         <Route path="/trips/:id" element={<WithLayout><TripDetailPage /></WithLayout>} />
         <Route path="/profile" element={<WithLayout><ProfilePage /></WithLayout>} />
+        <Route path="/settings" element={<WithLayout><SettingsPage /></WithLayout>} />
         <Route path="/profile/style-dna" element={<WithLayout><StyleDNAPage /></WithLayout>} />
         <Route path="/profile/build-avatar" element={<PrivateRoute><AvatarBuilder /></PrivateRoute>} />
         <Route path="/trips/:id/review" element={<WithLayout><SwipeReviewPage /></WithLayout>} />

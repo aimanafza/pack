@@ -151,3 +151,8 @@
     width: 100%;
   }
 }
+
+/* A card with its own button: not clickable as a whole */
+.cardStatic {
+  cursor: default;
+}

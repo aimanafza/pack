@@ -6,11 +6,13 @@ from slowapi import Limiter
 from slowapi.util import get_remote_address
 from app.models.user import User
 from app.models.item import WardrobeItem
+from app.services.bag_space import item_litres, packed_litres, space_reference, trip_space_litres, summary_line as space_summary
 from app.models.trip import Trip, PackingList, Outfit, PackingItem, DesignRationale, weight_unlimited
 from app.api.deps import get_current_user
 from app.services.claude_service import generate_packing_list
 from app.services.trip_service import refresh_trip_weather, weather_is_stale
 from app.api.errors import friendly_error
+from app.services import trip_progress
 from datetime import datetime
 
 router = APIRouter()
@@ -71,6 +73,44 @@ def _broken_rules(raw: dict, trip: Trip, wardrobe_by_id: dict) -> list:
     return broken
 
 
+def _travel_index(outfits: list) -> int:
+    """Which outfit is worn on the journey: the one the stylist marked, else the first."""
+    for i, outfit in enumerate(outfits or []):
+        flagged = outfit.get("travel_outfit") if isinstance(outfit, dict) else getattr(outfit, "travel_outfit", False)
+        if flagged:
+            return i
+    return 0
+
+
+def _worn_ids(raw: dict) -> set:
+    """Wardrobe ids in the travel look: on the traveller, not in the bag."""
+    outfits = [o for o in (raw or {}).get("outfits", []) or [] if isinstance(o, dict)]
+    if not outfits:
+        return set()
+    travel = outfits[_travel_index(outfits)]
+    return {
+        str(i.get("id") or i.get("wardrobe_item_id") or "")
+        for i in travel.get("items", []) or [] if isinstance(i, dict)
+    } - {""}
+
+
+def _space_needed(raw: dict, wardrobe_by_id: dict, ref: dict) -> float:
+    """Litres the list's unique pieces take in the bags, less what's worn to travel."""
+    worn = _worn_ids(raw)
+    seen, pieces = set(), []
+    for outfit in (raw or {}).get("outfits", []) or []:
+        for item in outfit.get("items", []) or []:
+            if not isinstance(item, dict):
+                continue
+            item_id = str(item.get("id") or item.get("wardrobe_item_id") or "")
+            piece = wardrobe_by_id.get(item_id)
+            if not piece or item_id in seen or item_id in worn:
+                continue
+            seen.add(item_id)
+            pieces.append((piece.category, item_litres(piece.category, (piece.weight_grams or 0) / 1000, ref)))
+    return packed_litres(pieces, worn_known=bool(worn))
+
+
 # ── Route ──────────────────────────────────────────────────────────────────
 
 @router.post("/suggest")
@@ -84,8 +124,10 @@ async def suggest_packing_list(
     if not trip or trip.user_id != current_user.id:
         raise HTTPException(status_code=404, detail="Trip not found")
 
+    await trip_progress.mark(trip.id, "wardrobe")
     # Style for the latest weather at the destination
     if weather_is_stale(trip):
+        await trip_progress.mark(trip.id, "weather")
         await refresh_trip_weather(trip)
         await trip.save()
 
@@ -98,10 +140,19 @@ async def suggest_packing_list(
     wardrobe_ids = set(wardrobe_by_id.keys())
 
     try:
+        space_ref = await space_reference()
+        space_total = trip_space_litres(trip, space_ref)
+        await trip_progress.mark(trip.id, "styling")
         raw = await generate_packing_list(trip, wardrobe, preferences=preferences, style_dna=style_dna)
-        # The traveller's limits ("only one coat") are hard rules: if any is broken,
-        # ask once more, naming exactly what went over
+        await trip_progress.mark(trip.id, "checking")
+        # The traveller's limits ("only one coat") and the bags' space are hard rules:
+        # if any is broken, ask once more, naming exactly what went over
         broken = _broken_rules(raw, trip, wardrobe_by_id)
+        needed = _space_needed(raw, wardrobe_by_id, space_ref)
+        if space_total and needed > space_total:
+            broken.append(
+                f"the unique pieces need about {needed:g} litres of bag space, the bags hold {space_total:g} litres"
+            )
         if broken:
             logger.info("Packing list broke the traveller's limits, asking again: %s", broken)
             correction = (
@@ -193,8 +244,19 @@ async def suggest_packing_list(
             design_rationale=design_rationale,
             style_gaps=o.get("style_gaps", []),
             total_weight=float(o.get("total_weight", 0.0)),
+            travel_outfit=bool(o.get("travel_outfit")),
         )
         built_outfits.append(outfit)
+
+    # Exactly one look is worn on the journey; its pieces never go in the bag
+    worn_ids: set[str] = set()
+    if built_outfits:
+        travel = built_outfits[_travel_index(built_outfits)]
+        travel.travel_outfit = True
+        for other in built_outfits:
+            if other is not travel:
+                other.travel_outfit = False
+        worn_ids = {i.wardrobe_item_id for i in travel.items if i.wardrobe_item_id}
 
     packing_summary = raw.get("packing_summary", raw.get("stylist_note", ""))
     available_weight_kg = round(trip.available_clothing_weight_grams / 1000, 2)
@@ -211,7 +273,7 @@ async def suggest_packing_list(
             wid = item.wardrobe_item_id or ""
             if wid:
                 item_outfit_counts[wid] = item_outfit_counts.get(wid, 0) + 1
-                if wid not in seen_wardrobe_ids:
+                if wid not in seen_wardrobe_ids and wid not in worn_ids:
                     seen_wardrobe_ids.add(wid)
                     unique_items.append(item)
             else:
@@ -244,6 +306,8 @@ async def suggest_packing_list(
                 f"so you're packing {unique_item_count} items that create {len(built_outfits)} complete looks."
             )
 
+    space_used = _space_needed(raw, wardrobe_by_id, space_ref) if space_total else 0.0
+
     packing_list = PackingList(
         generated_at=datetime.utcnow(),
         stylist_note=packing_summary,       # backward compat
@@ -257,6 +321,9 @@ async def suggest_packing_list(
         weight_status=weight_status,
         unique_item_count=unique_item_count,
         versatility_note=versatility_note,
+        space_litres=space_total,
+        space_used_litres=space_used,
+        space_note=space_summary(space_used, space_total),
     )
 
     trip.packing_list = packing_list

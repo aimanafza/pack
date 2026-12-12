@@ -85,6 +85,13 @@
   border-color: var(--color-border-medium);
 }
 
+/* Not available yet: no hover, the label says so when tapped */
+.actionSoon,
+.actionSoon:hover {
+  cursor: default;
+  border-color: var(--color-border-light);
+}
+
 .actionIcon {
   color: var(--color-text-secondary);
   display: flex;
@@ -109,7 +116,13 @@
   line-height: 1;
 }
 
+/* Fills the space under the icon, so a one-line label sits level with two-line ones */
 .actionLabel {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
   font-family: var(--font-body);
   font-size: var(--text-xs);
   font-weight: 500;

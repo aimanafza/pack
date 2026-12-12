@@ -1,6 +1,8 @@
 import { useState, useEffect } from 'react'
 import { motion } from 'framer-motion'
+import { useNavigate } from 'react-router-dom'
 import api from '../../utils/api'
+import { getLocation } from '../../utils/location.js'
 import OutfitCollage from './OutfitCollage'
 import styles from './TodayCard.module.css'
 import ForwardLink from '../ui/ForwardLink.jsx'
@@ -15,22 +17,18 @@ function formatToday() {
 
 export default function TodayCard({ todayLook, onStyleMe }) {
   const [weather, setWeather] = useState(null)
+  const navigate = useNavigate()
 
   useEffect(() => {
     if (todayLook?.weather_summary) return
-    if (!navigator.geolocation) return
-    navigator.geolocation.getCurrentPosition(
-      async (pos) => {
-        try {
-          const res = await api.get('/api/v1/weather/current', {
-            params: { lat: pos.coords.latitude, lon: pos.coords.longitude },
-          })
-          setWeather(res.data.data?.summary || null)
-        } catch {}
-      },
-      () => {},
-      { timeout: 5000 }
-    )
+    // Only when location is already shared: the card shouldn't interrupt anyone
+    getLocation({ explain: false }).then(async (loc) => {
+      if (!loc) return
+      try {
+        const res = await api.get('/api/v1/weather/current', { params: { lat: loc.lat, lon: loc.lon } })
+        setWeather(res.data.data?.summary || null)
+      } catch { /* the card works without weather */ }
+    })
   }, [todayLook])
 
   const hasChosen = todayLook?.status === 'chosen' && todayLook.chosen_outfit_index != null
@@ -39,8 +37,10 @@ export default function TodayCard({ todayLook, onStyleMe }) {
   if (hasChosen) {
     const outfit = todayLook.generated_outfits?.[todayLook.chosen_outfit_index]
     return (
+      // The whole card opens today's look; "Change look" stays the keyboard route
       <motion.div
         className={styles.card}
+        onClick={() => navigate('/plan')}
         whileHover={{ scale: 1.01, borderColor: 'var(--color-border-medium)' }}
         transition={{ duration: 0.2 }}
       >
@@ -69,9 +69,9 @@ export default function TodayCard({ todayLook, onStyleMe }) {
   }
 
   return (
+    // Only the button opens the look, so the card itself shows no hand on hover
     <motion.div
-      className={styles.card}
-      whileHover={{ scale: 1.01, borderColor: 'var(--color-border-medium)' }}
+      className={`${styles.card} ${styles.cardStatic}`}
       transition={{ duration: 0.2 }}
     >
       <div className={styles.topMeta}>
@@ -83,8 +83,17 @@ export default function TodayCard({ todayLook, onStyleMe }) {
         )}
       </div>
       <div className={styles.center}>
-        <p className={styles.prompt}>What are you wearing today?</p>
-        <p className={styles.ready}>Your stylist is ready.</p>
+        {isGenerated ? (
+          <>
+            <p className={styles.prompt}>Your outfit for today is ready.</p>
+            <p className={styles.ready}>Styled from your wardrobe for today&apos;s weather.</p>
+          </>
+        ) : (
+          <>
+            <p className={styles.prompt}>What are you wearing today?</p>
+            <p className={styles.ready}>Your stylist is ready.</p>
+          </>
+        )}
       </div>
       <div className={styles.ctaRow}>
         <button
@@ -92,7 +101,7 @@ export default function TodayCard({ todayLook, onStyleMe }) {
           className={styles.ctaBtn}
           onClick={onStyleMe}
         >
-          {isGenerated ? 'Continue styling' : 'Style me today'}
+          {isGenerated ? 'Click to view' : 'Style me today'}
         </button>
       </div>
     </motion.div>

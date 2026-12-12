@@ -1,4 +1,5 @@
 import { useRef } from 'react'
+import { createPortal } from 'react-dom'
 import { motion } from 'framer-motion'
 import styles from './PassSheet.module.css'
 import Chevron from '../ui/Chevron.jsx'
@@ -17,7 +18,8 @@ export default function PassSheet({ onRestyle, onSkip, onDone, onDismiss }) {
     touchStartY.current = null
   }
 
-  return (
+  // Rendered on the page itself so the sidebar and tab bar can't cover it
+  return createPortal(
     <>
       <motion.div
         className={styles.backdrop}
@@ -53,6 +55,7 @@ export default function PassSheet({ onRestyle, onSkip, onDone, onDismiss }) {
           </button>
         </div>
       </motion.div>
-    </>
+    </>,
+    document.body
   )
 }

@@ -41,7 +41,14 @@ export default function PlanCalendar({
             aria-label={`${day.longLabel}${day.trip ? `, ${day.trip.destination}` : ''}${day.thumbs.length ? ', look planned' : ''}`}
           >
             <span className={styles.num}>{day.date}</span>
-            {day.weather && <span className={styles.weather}>{day.weather}</span>}
+            {day.weather && (
+              <span
+                className={styles.weather}
+                title={day.weatherTypical ? 'Typical weather for this date' : undefined}
+              >
+                {day.weather}
+              </span>
+            )}
 
             {day.thumbs.length > 0 ? (
               <span className={styles.thumbs}>

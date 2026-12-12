@@ -10,7 +10,8 @@ function label(iso) {
 
 // The weather for each day of a trip, as a row of small cards that scrolls sideways.
 // Days more than about two weeks away show the same dates last year, marked as typical.
-export default function TripWeather({ days = [], place, loading = false }) {
+// `note` off when the page already explains estimated weather itself
+export default function TripWeather({ days = [], place, loading = false, note = true }) {
   if (loading) {
     return <p className={styles.status} role="status">Checking the weather...</p>
   }
@@ -24,9 +25,9 @@ export default function TripWeather({ days = [], place, loading = false }) {
     <div className={styles.weather}>
       <p className={styles.heading}>
         {forecast && typical
-          ? `Weather${where}: forecast, then typical for later dates`
+          ? `Weather${where}: forecast, then estimated for later dates`
           : typical
-            ? `Typical weather${where} for these dates`
+            ? `Estimated weather${where} for these dates`
             : `Forecast${where}`}
       </p>
       <ol className={styles.days}>
@@ -41,13 +42,14 @@ export default function TripWeather({ days = [], place, loading = false }) {
             {d.rain_chance != null && d.rain_chance >= 30 && (
               <span className={styles.rain}>{d.rain_chance}% rain</span>
             )}
+            {d.source === 'typical' && <span className={styles.estimate}>Estimate</span>}
           </li>
         ))}
       </ol>
-      {typical && (
+      {typical && note && (
         <p className={styles.note}>
-          Forecasts reach about two weeks ahead, so later days show last year&apos;s weather.
-          PACK checks the real forecast again when it styles your trip.
+          Forecasts reach about two weeks ahead, so later days are an estimate from the same
+          dates last year. PACK checks the real forecast again when it styles your trip.
         </p>
       )}
     </div>

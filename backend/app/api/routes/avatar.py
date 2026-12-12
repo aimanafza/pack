@@ -4,8 +4,8 @@ from typing import Optional, List
 from datetime import datetime
 from app.models.user import User, Avatar, AvatarAppearance, AvatarFitProfile, AvatarPreferences
 from app.api.deps import get_current_user
-from app.services.cloudinary_service import upload_avatar_ref, upload_avatar_permanent
-from app.services.claude_service import analyse_avatar_photos, generate_avatar_prompt, run_fal_generation
+from app.services.cloudinary_service import face_crop_url, upload_avatar_ref, upload_avatar_permanent
+from app.services.claude_service import analyse_avatar_photos, gender_line, generate_avatar_prompt, run_fal_generation
 from app.api.errors import friendly_error
 
 router = APIRouter()
@@ -30,6 +30,11 @@ async def analyse_avatar(
 
     if not photo_urls:
         raise HTTPException(status_code=400, detail="At least one photo is required.")
+
+    # Their own front photo is their profile picture until they choose one
+    if not current_user.profile_picture and front and front.filename:
+        current_user.profile_picture = face_crop_url(photo_urls[0])
+        await current_user.save()
 
     try:
         analysis = await analyse_avatar_photos(photo_urls)
@@ -77,10 +82,17 @@ async def generate_avatar(
     body: GenerateBody,
     current_user: User = Depends(get_current_user),
 ):
+    data = body.model_dump()
+    data["gender"] = current_user.preferences.gender if current_user.preferences else ""
     try:
-        prompt = await generate_avatar_prompt(body.model_dump())
+        prompt = await generate_avatar_prompt(data)
     except Exception as e:
         raise friendly_error("Avatar prompt", "Your avatar didn't come through this time. Try again in a minute.") from e
+
+    # Added in code as well, so the prompt writer can never leave it out
+    rule = gender_line(data["gender"])
+    if rule and rule not in prompt:
+        prompt = f"{prompt} {rule}"
 
     try:
         variation_urls = await run_fal_generation(prompt, body.photo_urls)
@@ -141,6 +153,7 @@ async def save_avatar(
             body_silhouette=a.get("body_silhouette", ""),
             notable_features=a.get("notable_features", ""),
             hijab=a.get("hijab", False),
+            gender=current_user.preferences.gender if current_user.preferences else "",
         ),
         preferences=AvatarPreferences(
             makeup=p.get("makeup", ""),
@@ -191,6 +204,8 @@ async def select_avatar_variant(
 @router.post("/me/extension-connected")
 async def mark_extension_connected(current_user: User = Depends(get_current_user)):
     """Called by the extension after successful auth to flag the user account."""
+    if not current_user.extension_access:
+        raise HTTPException(status_code=403, detail="The PACK Chrome extension is coming soon.")
     current_user.extension_connected = True
     await current_user.save()
     return {"success": True}

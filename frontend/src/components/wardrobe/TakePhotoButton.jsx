@@ -1,5 +1,6 @@
 import { useRef } from 'react'
 import styles from './TakePhotoButton.module.css'
+import { IMAGE_ACCEPT } from '../../utils/images.js'
 
 // Opens the phone's camera straight away (the back camera, for photographing clothes)
 // and hands the photo over like a chosen file. Hidden on laptops and desktops, which
@@ -17,7 +18,7 @@ export default function TakePhotoButton({ onFiles, className = '', children = 'T
       <input
         ref={inputRef}
         type="file"
-        accept="image/*"
+        accept={IMAGE_ACCEPT}
         capture="environment"
         className={styles.input}
         onChange={(e) => { if (e.target.files?.length) onFiles(e.target.files); e.target.value = '' }}

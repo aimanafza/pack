@@ -469,7 +469,11 @@ async def _auto_add_to_wardrobe(
     if not user or not analysis or not product_image_url:
         return
 
-    # Extension adds come out of the same monthly allowance as uploads
+    # Extension adds count toward the wardrobe size and the same monthly allowance as uploads
+    if await usage_service.wardrobe_room(user) < 1:
+        analysis.wardrobe_add_error = usage_service.wardrobe_full_message(user)
+        await analysis.save()
+        return
     if not await usage_service.reserve(user, "items_added"):
         analysis.wardrobe_add_error = usage_service.items_limit_message(user)
         await analysis.save()

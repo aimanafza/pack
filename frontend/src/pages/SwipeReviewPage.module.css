@@ -240,6 +240,14 @@
   display: none;
 }
 
+.travelNote {
+  margin: 0;
+  font-family: var(--font-body);
+  font-size: var(--text-sm);
+  line-height: var(--leading-snug);
+  color: var(--color-text-primary);
+}
+
 /* Stylist note */
 .stylistBlock {
   display: flex;
@@ -270,6 +278,33 @@
 }
 
 /* Design rationale rows */
+.moreToggle {
+  align-self: flex-start;
+  min-height: 44px;
+  padding: 0 var(--space-4);
+  border: 1px solid var(--color-text-primary);
+  border-radius: 0;
+  background: var(--color-bg-secondary);
+  font-family: var(--font-body);
+  font-size: var(--text-xs);
+  font-weight: 500;
+  letter-spacing: var(--tracking-wide);
+  text-transform: uppercase;
+  color: var(--color-text-primary);
+  cursor: pointer;
+}
+
+.moreToggle[aria-expanded='true'] {
+  background: var(--color-text-primary);
+  color: var(--color-bg-primary);
+}
+
+.moreBlock {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
 .rationaleBlock {
   display: flex;
   flex-direction: column;
@@ -680,24 +715,36 @@
   margin: 0;
 }
 
-.generationBarTrack {
+.generationProgress {
   width: 100%;
-  height: 1px;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin-top: var(--space-2);
+}
+
+.generationBarTrack {
+  flex: 1;
+  height: 3px;
   background: var(--color-bg-tertiary);
   overflow: hidden;
-  margin-top: var(--space-2);
 }
 
 .generationBarFill {
   height: 100%;
   background: var(--color-text-primary);
-  animation: generationProgress 12s ease-in-out infinite;
+  transition: width 0.4s linear;
 }
 
-@keyframes generationProgress {
-  0% { width: 0%; opacity: 1; }
-  85% { width: 90%; opacity: 1; }
-  100% { width: 100%; opacity: 0; }
+.generationPercent {
+  min-width: 3ch;
+  margin: 0;
+  font-family: var(--font-body);
+  font-size: var(--text-xs);
+  letter-spacing: var(--tracking-wide);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  color: var(--color-text-secondary);
 }
 
 .generationMeta {

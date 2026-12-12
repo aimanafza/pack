@@ -8,6 +8,7 @@ import ConfirmModal from '../components/ui/ConfirmModal.jsx'
 import BulkUploadBanner from '../components/wardrobe/BulkUploadBanner.jsx'
 import useBulkUpload from '../store/bulkUpload.js'
 import styles from './WardrobePage.module.css'
+import DropPhotosAnywhere from '../components/wardrobe/DropPhotosAnywhere.jsx'
 
 const FILTERS = [
   { label: 'All', value: 'all' },
@@ -130,6 +131,7 @@ export default function WardrobePage() {
 
   return (
     <>
+      <DropPhotosAnywhere />
       <div className={styles.header}>
         <div className={styles.headerLeft}>
           <p className={styles.pageLabel}>The Wardrobe</p>

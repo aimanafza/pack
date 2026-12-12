@@ -9,6 +9,7 @@ import BackLink from '../components/ui/BackLink.jsx'
 import ForwardLink from '../components/ui/ForwardLink.jsx'
 import { isoDay, outfitItems } from '../utils/planDays.js'
 import styles from './TweakLookPage.module.css'
+import { IMAGE_ACCEPT, normalizeImage } from '../utils/images.js'
 
 const SLOT_LABELS = { outerwear: 'Outerwear', top: 'Top', dress: 'Dress', bottom: 'Bottom', shoes: 'Shoes' }
 const QUICK_ASKS = ['Warmer', 'More dressed up', 'More comfortable', "Use something I haven't worn lately"]
@@ -153,10 +154,11 @@ export default function TweakLookPage() {
   }
 
   async function attach(e) {
-    const file = e.target.files?.[0]
-    if (!file) return
+    const picked = e.target.files?.[0]
+    if (!picked) return
     setUploading(true)
     try {
+      const file = await normalizeImage(picked)
       const fd = new FormData()
       fd.append('image', file)
       const { data } = await api.post('/api/v1/uploads/image', fd)
@@ -328,7 +330,7 @@ export default function TweakLookPage() {
               )}
 
               <form className={styles.composer} onSubmit={(e) => { e.preventDefault(); send() }}>
-                <input ref={fileRef} type="file" accept="image/*" hidden onChange={attach} />
+                <input ref={fileRef} type="file" accept={IMAGE_ACCEPT} hidden onChange={attach} />
                 <button
                   type="button"
                   className={styles.attachBtn}

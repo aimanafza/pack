@@ -16,6 +16,9 @@ class ShoppingProfile(BaseModel):
 
 
 class UserPreferences(BaseModel):
+    # How they identify: woman, man, non-binary, or their own words. Every image of
+    # them (avatar, looks, the dashboard picture) is drawn to match.
+    gender: str = Field("", max_length=40)
     style_aesthetics: List[str] = []
     fit_preference: str = ""
     colors_to_avoid: List[str] = []
@@ -44,6 +47,8 @@ class AvatarAppearance(BaseModel):
     body_silhouette: str = ""
     notable_features: str = ""
     hijab: bool = False
+    # Copied from their preferences so every image prompt that has the avatar has it too
+    gender: str = ""
 
 
 class AvatarFitProfile(BaseModel):
@@ -72,6 +77,16 @@ class Avatar(BaseModel):
     preferences: AvatarPreferences = Field(default_factory=AvatarPreferences)
 
 
+class CalendarLink(BaseModel):
+    """The member's connected calendar, read so each day's look suits their plans.
+    Secrets (refresh tokens, private calendar links) are stored encrypted."""
+    provider: str = ""            # google | outlook | ics, "" when none is connected
+    account: str = ""             # the calendar's account email, or the link's host, for display
+    connected_at: Optional[datetime] = None
+    secret: str = ""              # encrypted refresh token or calendar link
+    last_error: str = ""          # why the last read failed, so Settings can say reconnect
+
+
 class User(Document):
     email: Annotated[str, Indexed(unique=True)]
     password_hash: str
@@ -89,13 +104,27 @@ class User(Document):
     reset_code_expires: Optional[datetime] = None
     dashboard_carpet_url: Optional[str] = None
     carpet_generation_started_at: Optional[datetime] = None
+    # Every distinct look (as a sorted piece-id signature) the user had when the current
+    # dashboard picture was made. Three new looks beyond these make a new picture.
+    carpet_seen_looks: Optional[List[str]] = None
     plan: str = "free"  # key into app.core.plans.PLAN_LIMITS
+    # A wardrobe size set for one account (e.g. the team's own), over the plan's limit
+    wardrobe_max_override: Optional[int] = None
     weight_unit: str = "kg"  # kg | lb, display only: weights are always stored in grams
+    height_unit: str = "in"  # cm | in, display only: heights are stored as the feet-and-inch range
+    # When they asked (from Settings) for their account to be deleted; handled by hand
+    deletion_requested_at: Optional[datetime] = None
     daily_styling_prefs: DailyStylingPrefs = Field(default_factory=DailyStylingPrefs)
+    calendar: CalendarLink = Field(default_factory=CalendarLink)
     style_insights: StyleInsights = Field(default_factory=StyleInsights)
     worn_history: List[WornHistoryEntry] = Field(default_factory=list)
     shopping_profile: ShoppingProfile = Field(default_factory=ShoppingProfile)
     extension_connected: bool = False
+    # The Chrome extension is in testing: only accounts given access can use it
+    extension_access: bool = False
+    # False when the member turned location off in Settings: PACK styles for typical
+    # weather and keeps no location for them
+    location_on: bool = True
 
     class Settings:
         name = "users"

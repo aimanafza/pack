@@ -36,6 +36,20 @@ class WardrobeDraft(Document):
     fields: DraftFields = Field(default_factory=DraftFields)
     error: str = ""
     item_id: Optional[PydanticObjectId] = None
+    # A piece cut from a photo of a whole outfit: which piece, and the photo it came from.
+    # Such drafts share that photo (image_public_id), so it's deleted only with the last one.
+    focus: str = ""
+    split_from: str = ""
+    # Where PACK found the item, [left, top, right, bottom] as fractions: the crop it suggests
+    box: List[float] = []
+    # Why a studio shot is suggested (worn | cluttered | cropped)
+    photo_advice: str = ""
+    # The studio shot made while reviewing (newest one), whether it's the photo they
+    # chose, and how many regenerations are left for this piece
+    studio_url: str = ""
+    studio_public_id: str = ""
+    use_studio: bool = False
+    studio_left: int = 3
     created_at: datetime = Field(default_factory=datetime.utcnow)
     updated_at: datetime = Field(default_factory=datetime.utcnow)
 

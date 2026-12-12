@@ -11,6 +11,12 @@ import CustomTags from './CustomTags.jsx'
 import ChoicePills from './ChoicePills.jsx'
 import PhotoGuide from './PhotoGuide.jsx'
 import TakePhotoButton from './TakePhotoButton.jsx'
+import { IMAGE_ACCEPT, isImageFile, normalizeImages } from '../../utils/images.js'
+import PhotoCrop from './PhotoCrop.jsx'
+import StudioOffer from './StudioOffer.jsx'
+import advice from './PhotoAdvice.module.css'
+
+const NO_STUDIO = { status: 'idle', url: '', publicId: '', left: 3, use: true, error: '' }
 
 export default function UploadModal({ onClose }) {
   const { uploadItem } = useWardrobe()
@@ -41,6 +47,13 @@ export default function UploadModal({ onClose }) {
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
 
+  // What PACK saw in the photo: where the piece is, other pieces, and if it's cluttered
+  const [photoInfo, setPhotoInfo] = useState(null)
+  const [cropOpen, setCropOpen] = useState(false)
+  // The studio shot, made before saving so they see it first: up to 3 regenerations
+  const [studio, setStudio] = useState(NO_STUDIO)
+  const [studioSession, setStudioSession] = useState('')
+
   // AI autofill state
   const [analysing, setAnalysing] = useState(false)
   const [hasAnalysed, setHasAnalysed] = useState(false)
@@ -55,8 +68,11 @@ export default function UploadModal({ onClose }) {
   }
 
   // One photo keeps this form. Several go to the bulk review screen, which reads them all at once.
-  function handleFiles(fileList) {
-    const files = [...(fileList || [])].filter((f) => f.type.startsWith('image/'))
+  async function handleFiles(fileList) {
+    const picked = [...(fileList || [])].filter(isImageFile)
+    if (picked.length === 0) return
+    // Several go to bulk review, which converts iPhone photos itself
+    const files = picked.length > 1 ? picked : await normalizeImages(picked)
     if (files.length === 0) return
     if (files.length > 1) {
       startUploads(files)
@@ -73,25 +89,78 @@ export default function UploadModal({ onClose }) {
     handleFiles(e.dataTransfer.files)
   }
 
-  async function handleSingleImage(file) {
+  function showPhoto(file) {
     setImageFile(file)
     const reader = new FileReader()
     reader.onload = (ev) => setImagePreview(ev.target.result)
     reader.readAsDataURL(file)
+  }
+
+  // The copy PACK reads and saves from
+  async function preUpload(file) {
+    const fd = new FormData()
+    fd.append('image', file)
+    const { data } = await api.post('/api/v1/uploads/image', fd, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    })
+    setPreUploadedUrl(data.data.url)
+    setPreUploadedId(data.data.public_id)
+    return data.data.url
+  }
+
+  // Cropped: the cropped photo is the one saved. The details already filled in stay.
+  async function applyCrop(file, box) {
+    setCropOpen(false)
+    if (box.join() === '0,0,1,1') return
+    showPhoto(file)
+    setPreUploadedUrl(null)
+    setPreUploadedId(null)
+    setPhotoInfo((p) => (p ? { ...p, badly_cropped: false, box: null } : p))
+    try {
+      await preUpload(file)
+    } catch {
+      // Falls back to sending the cropped file itself on save
+    }
+  }
+
+  async function makeStudioShot() {
+    if (!preUploadedUrl || !preUploadedId) return
+    setStudio((st) => ({ ...st, status: 'making', error: '' }))
+    try {
+      const { data } = await api.post('/api/v1/wardrobe/studio-preview', {
+        session: studioSession, image_url: preUploadedUrl, public_id: preUploadedId,
+        name, category, color: colors, fabric,
+      })
+      const shot = data.data
+      setStudio({ status: 'ready', url: shot.url, publicId: shot.public_id, left: shot.regenerations_left, use: true, error: '' })
+    } catch (err) {
+      setStudio((st) => ({
+        ...st,
+        status: st.url ? 'ready' : 'error',
+        error: err.response?.data?.detail || "The studio shot didn't come through. Try again in a minute.",
+      }))
+    }
+  }
+
+  // Several pieces in one photo: bulk review cuts it into one item per piece
+  function addPiecesSeparately() {
+    startUploads([imageFile])
+    onClose()
+    navigate('/wardrobe/review')
+  }
+
+  async function handleSingleImage(file) {
+    showPhoto(file)
+    setPhotoInfo(null)
+    setStudio(NO_STUDIO)
+    setStudioSession(crypto.randomUUID())
 
     // Pre-upload to Cloudinary so we have a URL for Claude Vision
     try {
-      const fd = new FormData()
-      fd.append('image', file)
-      const { data } = await api.post('/api/v1/uploads/image', fd, {
-        headers: { 'Content-Type': 'multipart/form-data' },
-      })
-      const url = data.data.url
-      setPreUploadedUrl(url)
-      setPreUploadedId(data.data.public_id)
+      const url = await preUpload(file)
 
-      // Only analyse once per image selection
-      if (!hasAnalysed) {
+      // Read once for each photo chosen (a crop keeps what was read)
+      {
         setAnalysing(true)
         try {
           const res = await api.post('/api/v1/wardrobe/analyse-image', { image_url: url })
@@ -111,6 +180,12 @@ export default function UploadModal({ onClose }) {
 
   function applyAnalysis(result) {
     const filled = new Set()
+    setPhotoInfo({
+      box: Array.isArray(result.box) && result.box.length === 4 ? result.box : null,
+      pieces: Array.isArray(result.pieces) ? result.pieces.filter((p) => p?.name) : [],
+      cluttered: !!result.cluttered,
+      badly_cropped: !!result.badly_cropped,
+    })
 
     if (result.name) { setName(result.name); filled.add('name') }
 
@@ -221,11 +296,17 @@ export default function UploadModal({ onClose }) {
         fd.append('image', imageFile)
       }
 
+      // The studio shot they chose is saved as the photo; theirs is kept to go back to
+      if (studio.status === 'ready' && studio.use) {
+        fd.append('studio_url', studio.url)
+        fd.append('studio_public_id', studio.publicId)
+        fd.append('studio_session', studioSession)
+      }
       await uploadItem(fd)
       onClose()
     } catch (err) {
       setError(
-        err.response?.status === 429
+        [403, 429].includes(err.response?.status)
           ? err.response.data.detail
           : 'Upload failed. Check your connection and try again.'
       )
@@ -267,7 +348,9 @@ export default function UploadModal({ onClose }) {
               onDragLeave={() => setDragging(false)}
               onDrop={handleDrop}
             >
-              {imagePreview ? (
+              {imagePreview && studio.status === 'ready' && studio.use ? (
+                <img src={studio.url} alt="Studio shot of your piece" className={styles.imagePreview} />
+              ) : imagePreview ? (
                 <img src={imagePreview} alt="Preview" className={styles.imagePreview} />
               ) : (
                 <span className={styles.imageUploadLabel}>
@@ -289,10 +372,48 @@ export default function UploadModal({ onClose }) {
             {analysing && (
               <p className={styles.analysingText}>Analysing item...</p>
             )}
+
+            {imagePreview && (
+              <div className={advice.photoTools}>
+                <button type="button" className={advice.toolBtn} onClick={() => setCropOpen(true)}>
+                  Crop photo
+                </button>
+                <button type="button" className={advice.toolBtn} onClick={() => fileInputRef.current?.click()}>
+                  Choose another
+                </button>
+              </div>
+            )}
+
+            {/* A whole outfit in one photo: offer to add each piece as its own item */}
+            {photoInfo?.pieces?.length > 1 && (
+              <div className={advice.photoAdvice}>
+                <p className={advice.photoAdviceText}>
+                  PACK found {photoInfo.pieces.length} pieces in this photo:{' '}
+                  {photoInfo.pieces.map((p) => p.name.toLowerCase()).join(', ')}. Add each one as its own item?
+                </p>
+                <button type="button" className={advice.adviceBtn} onClick={addPiecesSeparately}>
+                  Add all {photoInfo.pieces.length} separately
+                </button>
+              </div>
+            )}
+
+            {/* Cluttered or badly cropped: offer a studio shot, made now so they see it first */}
+            {photoInfo && (photoInfo.cluttered || photoInfo.badly_cropped || studio.status !== 'idle') && (
+              <StudioOffer
+                reason={photoInfo.cluttered ? 'cluttered' : 'cropped'}
+                status={studio.status}
+                use={studio.use}
+                left={studio.left}
+                error={studio.error}
+                canMake={!!preUploadedUrl}
+                onMake={makeStudioShot}
+                onChoose={(use) => setStudio((st) => ({ ...st, use }))}
+              />
+            )}
             <input
               ref={fileInputRef}
               type="file"
-              accept="image/*"
+              accept={IMAGE_ACCEPT}
               multiple
               className={styles.fileInput}
               onChange={(e) => handleFiles(e.target.files)}
@@ -467,6 +588,15 @@ export default function UploadModal({ onClose }) {
           </form>
         </motion.div>
       </div>
+      {cropOpen && imagePreview && (
+        <PhotoCrop
+          key="crop"
+          src={imagePreview}
+          initialBox={photoInfo?.box}
+          onDone={applyCrop}
+          onCancel={() => setCropOpen(false)}
+        />
+      )}
     </AnimatePresence>
   )
 }

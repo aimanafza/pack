@@ -17,6 +17,8 @@ from datetime import datetime
 
 from app.services import draft_service, usage_service
 from app.services.cloudinary_service import upload_draft_photo
+from app.services.studio_service import StudioLimitReached, own_upload, preview_studio_shot
+from app.api.errors import friendly_error
 
 logger = logging.getLogger(__name__)
 
@@ -24,6 +26,8 @@ router = APIRouter()
 
 MAX_PHOTO_BYTES = 10 * 1024 * 1024  # Cloudinary's free plan limit per image
 _BATCH_ID = re.compile(r"^[A-Za-z0-9-]{8,64}$")
+# Drafts the member can still change: read (or failed to read), or failed to save
+EDITABLE = ("ready", "failed", "save_failed")
 
 
 def _draft_out(draft: WardrobeDraft) -> dict:
@@ -145,6 +149,9 @@ async def confirm_drafts(
             ),
         )
 
+    room = await usage_service.wardrobe_room(current_user)
+    if room < len(drafts):
+        raise HTTPException(status_code=403, detail=usage_service.wardrobe_full_message(current_user, room, len(drafts)))
     if not await usage_service.reserve(current_user, "items_added", len(drafts)):
         usage = await usage_service.summary(current_user)
         left = usage["items"]["left"]
@@ -166,17 +173,98 @@ async def confirm_drafts(
 async def update_draft(draft_id: str, fields: DraftFields, current_user: User = Depends(get_current_user)):
     """Save the user's edits so they survive leaving the page."""
     draft = await _own_draft(draft_id, current_user)
-    if draft.status not in ("ready", "failed", "save_failed"):
+    if draft.status not in EDITABLE:
         raise HTTPException(status_code=409, detail="Wait until this photo has been read, then edit it.")
     await draft.set({"fields": fields.model_dump(), "updated_at": datetime.utcnow()})
     return {"success": True, "data": _draft_out(draft), "message": "Saved"}
 
 
+@router.post("/{draft_id}/studio")
+async def make_draft_studio_shot(draft_id: str, current_user: User = Depends(get_current_user)):
+    """Make (or remake) the studio shot of a piece in review, shown before it's added.
+    Up to three regenerations per piece."""
+    draft = await _own_draft(draft_id, current_user)
+    if draft.status not in EDITABLE:
+        raise HTTPException(status_code=409, detail="Wait until this photo has been read, then try the studio shot.")
+    if not own_upload(draft.image_public_id, draft.image_url, current_user.id):
+        raise HTTPException(status_code=400, detail="Upload this photo again, then try the studio shot.")
+    try:
+        shot = await preview_studio_shot(current_user, str(draft.id), draft.image_url, draft.fields.model_dump())
+    except StudioLimitReached as e:
+        raise HTTPException(status_code=429, detail=str(e))
+    except Exception as e:
+        raise friendly_error("Studio shot", "The studio shot didn't come through. Try again in a minute.") from e
+    await draft.set({"studio_url": shot["url"], "studio_public_id": shot["public_id"], "use_studio": True,
+                     "studio_left": shot["regenerations_left"], "updated_at": datetime.utcnow()})
+    return {"success": True, "data": _draft_out(draft), "message": "Studio shot ready"}
+
+
+class UseStudioBody(BaseModel):
+    use: bool
+
+
+@router.patch("/{draft_id}/studio")
+async def choose_draft_photo(draft_id: str, body: UseStudioBody, current_user: User = Depends(get_current_user)):
+    """Which photo the piece keeps: the studio shot or their own."""
+    draft = await _own_draft(draft_id, current_user)
+    if draft.status not in EDITABLE or not draft.studio_url:
+        raise HTTPException(status_code=409, detail="Make the studio shot first.")
+    await draft.set({"use_studio": body.use, "updated_at": datetime.utcnow()})
+    return {"success": True, "data": _draft_out(draft), "message": "Saved"}
+
+
+@router.post("/{draft_id}/photo")
+async def crop_draft_photo(draft_id: str, image: UploadFile = File(...), current_user: User = Depends(get_current_user)):
+    """The member cropped the photo: the crop replaces it. The details stay as they are."""
+    draft = await _own_draft(draft_id, current_user)
+    if draft.status not in EDITABLE:
+        raise HTTPException(status_code=409, detail="Wait until this photo has been read, then crop it.")
+    if not (image.content_type or "").startswith("image/"):
+        raise HTTPException(status_code=400, detail="That file isn't a photo. Crop it again.")
+    data = await image.read()
+    if len(data) > MAX_PHOTO_BYTES:
+        raise HTTPException(status_code=413, detail="That photo is over 10 MB. Crop it smaller.")
+    try:
+        stored = await upload_draft_photo(data, str(current_user.id))
+    except Exception:
+        logger.exception("Cropped draft photo upload failed for user %s", current_user.id)
+        raise HTTPException(status_code=502, detail="The crop didn't upload. Try again in a moment.")
+    await draft_service.replace_photo(draft, stored)
+    return {"success": True, "data": _draft_out(draft), "message": "Cropped"}
+
+
 @router.delete("/{draft_id}")
-async def discard_draft(draft_id: str, current_user: User = Depends(get_current_user)):
-    """Remove one photo from the batch. Its read still counts; Claude already did the work."""
+async def discard_draft(draft_id: str, background_tasks: BackgroundTasks, current_user: User = Depends(get_current_user)):
+    """Remove one photo from the batch. Its read still counts; Claude already did the work.
+    The photo files are deleted after answering, so the card goes straight away."""
     draft = await _own_draft(draft_id, current_user)
     if draft.status in ("saving", "saved"):
         raise HTTPException(status_code=409, detail="That item is already being added to your wardrobe.")
-    await draft_service.discard(draft)
+    await draft.delete()
+    background_tasks.add_task(draft_service.drop_files, draft)
     return {"success": True, "data": None, "message": "Removed"}
+
+
+class DiscardBody(BaseModel):
+    draft_ids: List[str]
+
+
+@router.post("/discard")
+async def discard_drafts(body: DiscardBody, background_tasks: BackgroundTasks, current_user: User = Depends(get_current_user)):
+    """Remove several photos at once (chosen with Select on the review screen)."""
+    try:
+        ids = [PydanticObjectId(i) for i in body.draft_ids[:100]]
+    except Exception:
+        raise HTTPException(status_code=400, detail="Choose the photos again.")
+    drafts = await WardrobeDraft.find(
+        {"_id": {"$in": ids}}, WardrobeDraft.user_id == current_user.id,
+        {"status": {"$nin": ["saving", "saved"]}},
+    ).to_list()
+    for draft in drafts:
+        await draft.delete()
+    # One after another: pieces cut from one outfit photo share it, and each checks the rest
+    async def drop_all():
+        for draft in drafts:
+            await draft_service.drop_files(draft)
+    background_tasks.add_task(drop_all)
+    return {"success": True, "data": {"removed": [str(d.id) for d in drafts]}, "message": "Removed"}

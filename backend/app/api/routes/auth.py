@@ -1,6 +1,8 @@
 from fastapi import APIRouter, HTTPException, Depends, UploadFile, File
-from typing import Literal
-from pydantic import BaseModel
+from typing import Literal, Optional
+from pydantic import BaseModel, Field
+import asyncio
+import logging
 from datetime import datetime, timedelta
 import random
 import string
@@ -10,7 +12,7 @@ from app.models.waitlist import WaitlistEntry
 from app.core.security import hash_password, password_problem, verify_password
 from app.services.auth_service import create_access_token
 from app.services.cloudinary_service import upload_profile_picture
-from app.services.email import send_reset_code_email
+from app.services.email import send_deletion_request, send_reset_code_email
 from app.api.deps import get_current_user
 
 router = APIRouter()
@@ -42,7 +44,7 @@ class ResetPasswordBody(BaseModel):
 # have already been used (pieces in the wardrobe, or an avatar) count as finished and
 # are marked so once; those that haven't still see onboarding, on every device.
 ONBOARDING_LAUNCH = datetime(2026, 12, 8)
-ONBOARDING_STEPS = ("welcome", "wardrobe", "tour", "avatar")
+ONBOARDING_STEPS = ("welcome", "wardrobe", "style", "tour", "avatar")
 
 
 async def _settle_onboarding(user: User) -> None:
@@ -71,9 +73,26 @@ def _user_profile(user: User) -> dict:
         "avatar": user.avatar.model_dump() if user.avatar else None,
         "dashboard_carpet_url": user.dashboard_carpet_url,
         "weight_unit": user.weight_unit,
+        "height_unit": user.height_unit,
+        "deletion_requested_at": user.deletion_requested_at.isoformat() if user.deletion_requested_at else None,
+        "calendar_provider": (user.calendar.provider if user.calendar else ""),
+        "extension_access": user.extension_access,
+        "extension_connected": user.extension_connected,
+        "location_on": user.location_on,
         "onboarded": _is_onboarded(user),
         "onboarding_step": user.onboarding_step,
     }
+
+
+@router.get("/invite/{invite_token}")
+async def invite_details(invite_token: str):
+    """The email an invite was sent to, so sign-up can fill it in. The token is a random
+    UUID only the invited person has, and nothing is returned for a used or expired one."""
+    entry = await WaitlistEntry.find_one(WaitlistEntry.invite_token == invite_token)
+    if (not entry or entry.status != "approved" or entry.token_used
+            or (entry.invite_token_expires and datetime.utcnow() > entry.invite_token_expires)):
+        raise HTTPException(status_code=404, detail="This invite link has expired or was already used.")
+    return {"success": True, "data": {"email": entry.email}, "message": ""}
 
 
 @router.post("/register")
@@ -164,9 +183,26 @@ async def reset_password(body: ResetPasswordBody):
     return {"success": True, "data": None, "message": "Password updated. You can now sign in."}
 
 
+async def _default_profile_picture(user: User) -> None:
+    """Members who built an avatar before profile pictures defaulted to their front
+    photo get it now, once. None means not looked for yet; "" means there's no photo."""
+    if user.profile_picture is not None or not user.avatar:
+        return
+    import cloudinary.api
+    from app.services.cloudinary_service import face_crop_url
+    public_id = f"pack/avatar_refs/{user.id}/front_{user.id}"
+    try:
+        found = await asyncio.to_thread(cloudinary.api.resource, public_id)
+        user.profile_picture = face_crop_url(found["secure_url"])
+    except Exception:
+        user.profile_picture = ""
+    await user.save()
+
+
 @router.get("/me")
 async def me(current_user: User = Depends(get_current_user)):
     await _settle_onboarding(current_user)
+    await _default_profile_picture(current_user)
     return {"success": True, "data": _user_profile(current_user), "message": ""}
 
 
@@ -179,7 +215,7 @@ async def mark_onboarded(current_user: User = Depends(get_current_user)):
 
 
 class OnboardingStepBody(BaseModel):
-    step: Literal["welcome", "wardrobe", "tour", "avatar"]
+    step: Literal["welcome", "wardrobe", "style", "tour", "avatar"]
 
 
 @router.patch("/me/onboarding-step")
@@ -201,12 +237,87 @@ async def update_weight_unit(body: WeightUnitBody, current_user: User = Depends(
     return {"success": True, "data": {"weight_unit": body.weight_unit}, "message": "Weight unit saved"}
 
 
+class UnitsBody(BaseModel):
+    weight_unit: Optional[Literal["kg", "lb"]] = None
+    height_unit: Optional[Literal["cm", "in"]] = None
+
+
+@router.patch("/me/units")
+async def update_units(body: UnitsBody, current_user: User = Depends(get_current_user)):
+    changes = body.model_dump(exclude_none=True)
+    if changes:
+        await current_user.set(changes)
+    return {
+        "success": True,
+        "data": {"weight_unit": current_user.weight_unit, "height_unit": current_user.height_unit},
+        "message": "Units saved",
+    }
+
+
+class NameBody(BaseModel):
+    name: str = Field(min_length=1, max_length=60)
+
+
+@router.patch("/me/name")
+async def update_name(body: NameBody, current_user: User = Depends(get_current_user)):
+    name = " ".join(body.name.split())
+    if not name:
+        raise HTTPException(status_code=422, detail="Add your name first.")
+    await current_user.set({"name": name})
+    return {"success": True, "data": {"name": name}, "message": "Name saved"}
+
+
+class LocationBody(BaseModel):
+    on: bool
+
+
+@router.patch("/me/location")
+async def update_location(body: LocationBody, current_user: User = Depends(get_current_user)):
+    """Turns PACK's use of the member's location on or off. Off also forgets the rough
+    location kept for overnight styling."""
+    changes = {"location_on": body.on}
+    if not body.on:
+        changes["daily_styling_prefs.lat"] = None
+        changes["daily_styling_prefs.lon"] = None
+    await current_user.set(changes)
+    message = "Location on" if body.on else "Location off"
+    return {"success": True, "data": {"location_on": body.on}, "message": message}
+
+
+class DeletionRequestBody(BaseModel):
+    reason: str = Field("", max_length=1000)
+
+
+@router.post("/me/deletion-request")
+async def request_deletion(body: DeletionRequestBody, current_user: User = Depends(get_current_user)):
+    """Send the team a request to delete this account. Deleting is done by hand, so
+    nothing is removed here; the member is told we'll confirm by email."""
+    try:
+        await asyncio.to_thread(
+            send_deletion_request,
+            current_user.name, current_user.email, str(current_user.id), body.reason.strip(),
+        )
+    except Exception as e:
+        logging.getLogger(__name__).exception("Deletion request email failed for %s", current_user.id)
+        raise HTTPException(
+            status_code=502,
+            detail="Your request didn't send. Try again in a minute, or email hey@textpack.co.",
+        ) from e
+    now = datetime.utcnow()
+    await current_user.set({"deletion_requested_at": now})
+    return {"success": True, "data": {"deletion_requested_at": now.isoformat()}, "message": "Request sent"}
+
+
 @router.patch("/me/preferences")
 async def update_preferences(
     body: UserPreferences,
     current_user: User = Depends(get_current_user),
 ):
+    body.gender = " ".join(body.gender.split()).lower()
     current_user.preferences = body
+    # The avatar carries its own copy, read by every image prompt
+    if current_user.avatar:
+        current_user.avatar.appearance.gender = body.gender
     await current_user.save()
     return {
         "success": True,

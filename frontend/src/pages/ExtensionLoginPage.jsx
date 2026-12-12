@@ -14,13 +14,25 @@ export default function ExtensionLoginPage() {
   const [password, setPassword] = useState('')
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
+  const [soon, setSoon] = useState(false)   // signed in, but the extension isn't open to them yet
 
-  // If already logged in, push token to extension immediately
+  // If already logged in, connect straight away, once the account is known to have access
   useEffect(() => {
-    if (token) {
-      pushTokenToExtension(token)
+    if (!token) return
+    if (user) {
+      if (user.extension_access) pushTokenToExtension(token)
+      else setSoon(true)
+      return
     }
-  }, [token])
+    api.get('/api/v1/auth/me')
+      .then(({ data }) => {
+        useStore.getState().setUser?.(data.data)
+        if (data.data?.extension_access) pushTokenToExtension(token)
+        else setSoon(true)
+      })
+      .catch(() => {})
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [token, user?.extension_access])
 
   function pushTokenToExtension(authToken) {
     // localStorage is the ground truth: the store initialises from it, so reading
@@ -69,12 +81,32 @@ export default function ExtensionLoginPage() {
       const authToken = data.data?.token || data.data?.access_token || data.access_token
       if (!authToken) throw new Error('No token returned')
       useStore.getState().setToken(authToken)
-      pushTokenToExtension(authToken)
+      // The effect above checks access before handing the sign-in to the extension
     } catch (err) {
       setError(err.response?.data?.detail || 'Login failed. Check your credentials.')
     } finally {
       setLoading(false)
     }
+  }
+
+  if (soon) {
+    return (
+      <div className={styles.page}>
+        <div className={styles.card}>
+          <Link to="/" className={styles.logo} aria-label="PACK home">pack</Link>
+          <h1 className={styles.headline}>Coming soon.</h1>
+          <p className={styles.body}>
+            The PACK Chrome extension is still in testing. It opens to everyone soon, and your
+            wardrobe will be ready for it when it does.
+          </p>
+          <div className={styles.fallback}>
+            <button className={styles.btn} onClick={() => navigate('/dashboard')} type="button">
+              Back to PACK
+            </button>
+          </div>
+        </div>
+      </div>
+    )
   }
 
   if (connected) {

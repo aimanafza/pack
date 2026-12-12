@@ -149,8 +149,10 @@ async def upload_profile_picture(file, user_id: str) -> dict:
         folder="pack/profile_pictures",
         public_id=f"user_{user_id}",
         overwrite=True,
+        invalidate=True,
         transformation=[
-            {"width": 200, "height": 200, "crop": "fill", "gravity": "face"},
+            # Already cropped to a square in the app; this only sizes it
+            {"width": 400, "height": 400, "crop": "fill", "gravity": "center"},
             {"quality": "auto"},
             {"fetch_format": "auto"},
         ],
@@ -159,6 +161,31 @@ async def upload_profile_picture(file, user_id: str) -> dict:
         "url": result["secure_url"],
         "public_id": result["public_id"],
     }
+
+
+def face_crop_url(url: str) -> str:
+    """A square, face-centred version of a Cloudinary photo, for a profile picture."""
+    marker = "/image/upload/"
+    if marker not in url:
+        return url
+    head, tail = url.split(marker, 1)
+    return f"{head}{marker}c_thumb,g_face,w_400,h_400,z_0.7/q_auto,f_auto/{tail}"
+
+
+async def upload_studio_preview(url: str, user_id: str) -> dict:
+    """A studio shot made while a piece is being added, kept until the piece is saved
+    (then it's stored properly, background removed) or replaced by a regeneration."""
+    import httpx
+    async with httpx.AsyncClient(timeout=30.0) as client:
+        r = await client.get(url)
+        r.raise_for_status()
+    result = await asyncio.to_thread(
+        cloudinary.uploader.upload,
+        r.content,
+        folder=f"pack/studio_tmp/{user_id}",
+        resource_type="image",
+    )
+    return {"url": result["secure_url"], "public_id": result["public_id"]}
 
 
 async def upload_draft_photo(file, user_id: str) -> dict:

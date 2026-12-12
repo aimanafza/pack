@@ -1,17 +1,10 @@
 import api from '../utils/api'
 import useStore from '../store'
+import { getLocation, timezoneFields } from '../utils/location.js'
 
 export function useDailyStyling() {
   const { setTodayLook, setLookHistory, setDailyLoading, setDailyError } = useStore()
 
-  const getLocation = () => new Promise((resolve) => {
-    if (!navigator.geolocation) return resolve(null)
-    navigator.geolocation.getCurrentPosition(
-      pos => resolve({ lat: pos.coords.latitude, lon: pos.coords.longitude }),
-      () => resolve(null),
-      { timeout: 5000 }
-    )
-  })
 
   const checkToday = async () => {
     try {
@@ -31,6 +24,7 @@ export function useDailyStyling() {
         context_note: context_note || null,
         lat,
         lon,
+        ...timezoneFields(),
         anchor_items: anchor_items || [],
         inspiration_image_urls: inspiration_image_urls || [],
       })

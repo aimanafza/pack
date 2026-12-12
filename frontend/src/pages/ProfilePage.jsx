@@ -7,7 +7,6 @@ import { useWardrobe } from '../hooks/useWardrobe.js'
 import { useNewTrip } from '../hooks/useNewTrip.js'
 import { useDailyStyling } from '../hooks/useDailyStyling.js'
 import api from '../utils/api.js'
-import { useWeightUnit } from '../utils/weight.js'
 import LookPhoto from '../components/looks/LookPhoto.jsx'
 import styles from './ProfilePage.module.css'
 import PreferencesModal from '../components/profile/PreferencesModal.jsx'
@@ -15,6 +14,8 @@ import WardrobeGateModal from '../components/trips/WardrobeGateModal.jsx'
 import LookHistoryCard from '../components/daily/LookHistoryCard.jsx'
 import ForwardLink from '../components/ui/ForwardLink.jsx'
 import Chevron from '../components/ui/Chevron.jsx'
+import PhotoCropper from '../components/profile/PhotoCropper.jsx'
+import { IMAGE_ACCEPT, normalizeImage } from '../utils/images.js'
 
 function IconArrowRight() {
   return (
@@ -64,12 +65,13 @@ function isUpcoming(trip) {
   return new Date(trip.end_date + 'T00:00:00') >= today
 }
 
+// Approved looks shown before "Show more": one row of four on laptops, two rows on phones
+const LOOKS_PREVIEW = 4
+
 export default function ProfilePage() {
+  const [showAllLooks, setShowAllLooks] = useState(false)
   const user = useStore((s) => s.user)
   const updateUser = useStore((s) => s.updateUser)
-  const setWeightUnit = useStore((s) => s.setWeightUnit)
-  const weightUnit = useWeightUnit()
-  const [unitError, setUnitError] = useState('')
   const lookHistory = useStore((s) => s.lookHistory)
   const { trips, fetchTrips } = useTrips()
   const { wardrobe, fetchWardrobe } = useWardrobe()
@@ -81,12 +83,14 @@ export default function ProfilePage() {
   const [dnaError, setDnaError] = useState('')
   const [avatarPreview, setAvatarPreview] = useState(null)
   const [avatarUploading, setAvatarUploading] = useState(false)
+  // The photo being positioned in the circle; null when the crop isn't open
+  const [cropSrc, setCropSrc] = useState(null)
+  const [cropError, setCropError] = useState('')
   const [showPreferences, setShowPreferences] = useState(false)
   const avatarInputRef = useRef(null)
   const tripsScrollRef = useRef(null)
   const looksScrollRef = useRef(null)
   const analyzedRef = useRef(false)
-  const [styledLooks, setStyledLooks] = useState([])
 
   useEffect(() => {
     fetchTrips()
@@ -101,11 +105,6 @@ export default function ProfilePage() {
         setStyleDNA(data.data.style_dna)
         analyzedRef.current = true
       }
-    }).catch(() => {})
-    // Fetch styled looks archive
-    api.get('/api/v1/looks/me').then(({ data }) => {
-      const all = data.data || []
-      setStyledLooks(all.filter(l => l.source === 'styled'))
     }).catch(() => {})
   }, [])
 
@@ -151,28 +150,50 @@ export default function ProfilePage() {
     .filter((t) => !isUpcoming(t))
     .sort((a, b) => new Date(b.end_date) - new Date(a.end_date))
 
+  // A new photo opens the circle crop first; iPhone photos (HEIC) become JPEGs
   async function handleAvatarChange(e) {
-    const file = e.target.files?.[0]
-    if (!file) return
-    setAvatarPreview(URL.createObjectURL(file))
-    setAvatarUploading(true)
+    const picked = e.target.files?.[0]
+    e.target.value = ''
+    if (!picked) return
+    setCropError('')
     try {
-      const fd = new FormData()
-      fd.append('image', file)
-      const { data } = await api.patch('/api/v1/auth/me/profile-picture', fd, {
-        headers: { 'Content-Type': 'multipart/form-data' },
-      })
-      updateUser({ profile_picture: data.data.profile_picture_url })
-    } catch {
-      setAvatarPreview(null)
-    } finally {
-      setAvatarUploading(false)
-      e.target.value = ''
+      const file = await normalizeImage(picked)
+      setCropSrc(URL.createObjectURL(file))
+    } catch (err) {
+      setCropError(err.message)
+      setCropSrc((src) => src || '')
     }
   }
 
-  // Avatar — prefer built avatar, then profile picture, then initials
-  const avatarImg = user?.avatar?.base_url || user?.profile_picture || avatarPreview
+  // Tapping the picture edits the current one; with none yet, it picks a photo
+  function openPicture() {
+    if (user?.profile_picture) {
+      setCropError('')
+      setCropSrc(user.profile_picture)
+    } else {
+      avatarInputRef.current?.click()
+    }
+  }
+
+  async function saveCrop(file) {
+    setAvatarUploading(true)
+    setCropError('')
+    try {
+      const fd = new FormData()
+      fd.append('image', file)
+      const { data } = await api.patch('/api/v1/auth/me/profile-picture', fd)
+      setAvatarPreview(URL.createObjectURL(file))
+      updateUser({ profile_picture: data.data.profile_picture_url })
+      setCropSrc(null)
+    } catch {
+      setCropError("Your picture didn't save. Check your connection and try again.")
+    } finally {
+      setAvatarUploading(false)
+    }
+  }
+
+  // Their own photo (by default the front photo from building the avatar), never the drawn avatar
+  const avatarImg = avatarPreview || user?.profile_picture
   const initials = user?.name
     ? user.name
         .split(' ')
@@ -207,20 +228,6 @@ export default function ProfilePage() {
       }))
     })
 
-  // Switch right away, put it back if the save fails
-  async function changeWeightUnit(next) {
-    if (next === weightUnit) return
-    const previous = weightUnit
-    setUnitError('')
-    setWeightUnit(next)
-    try {
-      await api.patch('/api/v1/auth/me/weight-unit', { weight_unit: next })
-    } catch {
-      setWeightUnit(previous)
-      setUnitError("That didn't save. Check your connection and try again.")
-    }
-  }
-
   function scrollRef(ref, dir) {
     ref.current?.scrollBy({ left: dir * 320, behavior: 'smooth' })
   }
@@ -231,7 +238,7 @@ export default function ProfilePage() {
       <div className={styles.header}>
         <button
           className={styles.avatarWrap}
-          onClick={() => avatarInputRef.current?.click()}
+          onClick={openPicture}
           type="button"
           aria-label="Change profile picture"
           disabled={avatarUploading}
@@ -239,8 +246,8 @@ export default function ProfilePage() {
           <div className={styles.avatar}>
             {avatarUploading ? (
               <IconSpinner />
-            ) : avatarPreview || avatarImg ? (
-              <img src={avatarPreview || avatarImg} alt={user?.name} className={styles.avatarImg} />
+            ) : avatarImg ? (
+              <img src={avatarImg} alt={user?.name} className={styles.avatarImg} />
             ) : (
               <span className={styles.avatarInitials}>{initials}</span>
             )}
@@ -252,10 +259,20 @@ export default function ProfilePage() {
         <input
           ref={avatarInputRef}
           type="file"
-          accept="image/*"
+          accept={IMAGE_ACCEPT}
           className={styles.avatarInput}
           onChange={handleAvatarChange}
         />
+        {cropSrc !== null && (
+          <PhotoCropper
+            src={cropSrc}
+            saving={avatarUploading}
+            error={cropError}
+            onSave={saveCrop}
+            onCancel={() => { setCropSrc(null); setCropError('') }}
+            onChooseAnother={() => avatarInputRef.current?.click()}
+          />
+        )}
         <h1 className={styles.name}>{user?.name}</h1>
 
         {/* Avatar builder prompt / update link */}
@@ -269,7 +286,7 @@ export default function ProfilePage() {
 
         <div className={styles.pillRow}>
           <button className={styles.pillBtn} type="button" onClick={() => setShowPreferences(true)}>Preferences</button>
-          <button className={styles.pillBtn} type="button">Settings</button>
+          <Link to="/settings" className={styles.pillBtn}>Settings</Link>
         </div>
 
         {showPreferences && <PreferencesModal onClose={() => setShowPreferences(false)} />}
@@ -299,7 +316,7 @@ export default function ProfilePage() {
         <div className={styles.sectionTop}>
           <p className={styles.sectionLabel}>UPCOMING TRIPS</p>
           <div className={styles.scrollControls}>
-            <Link to="/plan" className={styles.seeAll}>See all</Link>
+            <Link to="/plan#past-trips" className={styles.seeAll}>See all</Link>
             <button
               className={styles.arrowBtn}
               onClick={() => scrollRef(tripsScrollRef, -1)}
@@ -484,7 +501,7 @@ export default function ProfilePage() {
           </p>
         ) : (
           <div className={styles.lookbookGrid}>
-            {allLookbookCards.map(({ outfit, tripName, tripId, lookIndex }) => (
+            {(showAllLooks ? allLookbookCards : allLookbookCards.slice(0, LOOKS_PREVIEW)).map(({ outfit, tripName, tripId, lookIndex }) => (
               <Link
                 key={`${tripId}-${outfit.outfit_id}`}
                 to={`/trips/${tripId}`}
@@ -515,65 +532,17 @@ export default function ProfilePage() {
             ))}
           </div>
         )}
-      </section>
-
-      {/* Your Looks (daily styling archive) */}
-      <section className={styles.section}>
-        <div className={styles.sectionTop}>
-          <p className={styles.sectionLabel}>YOUR LOOKS</p>
-        </div>
-        {styledLooks.length === 0 ? (
-          <p className={styles.emptyState}>Style an item from your wardrobe to start building your look archive.</p>
-        ) : (
-          <>
-            <p className={styles.sectionSub}>Your personal style archive.</p>
-            <div className={styles.lookbookGrid}>
-              {styledLooks.map((look) => (
-                <div key={look.id || look._id} className={styles.lookbookCard}>
-                  <div className={styles.lookbookCardImg}>
-                    {look.avatar_image_url ? (
-                      <LookPhoto src={look.avatar_image_url} alt={look.name} />
-                    ) : (
-                      <div className={styles.lookbookCardPlaceholder}>
-                        <span className={styles.lookbookCardPlaceholderText}>{look.name || 'Look'}</span>
-                      </div>
-                    )}
-                  </div>
-                  <div className={styles.lookbookCardFoot}>
-                    <span className={styles.lookbookCardNum}>{look.name}</span>
-                    <span className={styles.lookbookCardTrip}>{look.occasion}</span>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </>
+        {allLookbookCards.length > LOOKS_PREVIEW && (
+          <button
+            type="button"
+            className={styles.moreBtn}
+            onClick={() => setShowAllLooks((v) => !v)}
+            aria-expanded={showAllLooks}
+          >
+            {showAllLooks ? 'Show fewer' : `Show ${allLookbookCards.length - LOOKS_PREVIEW} more`}
+            <Chevron direction={showAllLooks ? 'up' : 'down'} size={12} />
+          </button>
         )}
-      </section>
-
-      {/* Weight unit */}
-      <section className={styles.section}>
-        <div className={styles.sectionTop}>
-          <p className={styles.sectionLabel}>WEIGHT UNIT</p>
-        </div>
-        <p className={styles.sectionSub}>How weights show across PACK, from your wardrobe to your bags.</p>
-        <div className={styles.unitToggle} role="radiogroup" aria-label="Weight unit">
-          {[
-            { value: 'kg', label: 'Kilograms' },
-            { value: 'lb', label: 'Pounds' },
-          ].map((option) => (
-            <button
-              key={option.value}
-              type="button"
-              role="radio"
-              aria-checked={weightUnit === option.value}
-              className={`${styles.unitBtn} ${weightUnit === option.value ? styles.unitBtnActive : ''}`}
-              onClick={() => changeWeightUnit(option.value)}
-            >
-              {option.label}
-            </button>
-          ))}
-        </div>
-        {unitError && <p className={styles.unitError} role="alert">{unitError}</p>}
       </section>
 
       <AnimatePresence>

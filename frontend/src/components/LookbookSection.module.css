@@ -71,13 +71,18 @@
 .figSide {
   position: relative;
   background: #eceae4;
-  aspect-ratio: 2 / 3;
   overflow: hidden;
+}
+
+/* The photo keeps its shape; nothing is laid over it */
+.figPhoto {
+  height: auto;
+  aspect-ratio: 2 / 3;
 }
 
 .figPlaceholder {
   width: 100%;
-  height: 100%;
+  aspect-ratio: 2 / 3;
   background: linear-gradient(
     110deg,
     #eceae4 30%,
@@ -104,11 +109,11 @@
   color: rgba(0, 0, 0, 0.35);
 }
 
+/* The look's name sits under the photo, never on it */
 .lookLabel {
-  position: absolute;
-  bottom: 18px;
-  left: 18px;
-  z-index: 2;
+  padding: 14px 18px 16px;
+  background: var(--color-bg-primary);
+  border-top: var(--border-thin);
 }
 
 .lookNum {
@@ -406,21 +411,6 @@
 @media (max-width: 767px) {
   .card {
     grid-template-columns: minmax(0, 1fr);
-  }
-
-  /* The figure fills more of a narrow frame, so the caption moves below it */
-  .figSide {
-    aspect-ratio: auto;
-  }
-
-  .figPhoto {
-    height: auto;
-    aspect-ratio: 2 / 3;
-  }
-
-  .lookLabel {
-    position: static;
-    padding: 14px 18px 16px;
   }
 
   .itemsSide {

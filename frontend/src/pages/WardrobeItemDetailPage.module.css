@@ -492,6 +492,103 @@
 }
 
 /* Responsive */
+.imageWrap {
+  position: relative;
+}
+
+/* While a studio shot is being made: the photo dims, a quiet line says why */
+.shooting {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(247, 245, 242, 0.78);
+}
+
+.shootingText {
+  font-family: var(--font-display);
+  font-style: italic;
+  font-size: var(--text-lg);
+  color: var(--color-text-primary);
+  animation: studioPulse 1.6s ease-in-out infinite;
+}
+
+@keyframes studioPulse {
+  0%, 100% { opacity: 0.45; }
+  50% { opacity: 1; }
+}
+
+.studio {
+  margin-top: var(--space-4);
+}
+
+.studioNote {
+  font-family: var(--font-body);
+  font-size: var(--text-sm);
+  color: var(--color-text-secondary);
+  line-height: 1.5;
+  margin: 0 0 var(--space-3);
+}
+
+.studioActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.studioBtn {
+  min-height: 44px;
+  background: none;
+  border: var(--border-default);
+  border-radius: 0;
+  padding: var(--space-3) var(--space-5);
+  font-family: var(--font-body);
+  font-size: var(--text-xs);
+  font-weight: 500;
+  text-transform: uppercase;
+  letter-spacing: var(--tracking-wide);
+  color: var(--color-text-primary);
+  cursor: pointer;
+  transition: background 0.15s;
+}
+
+.studioBtn:hover:not(:disabled) {
+  background: var(--color-bg-tertiary);
+}
+
+.studioUndo {
+  min-height: 44px;
+  background: none;
+  border: none;
+  padding: var(--space-3);
+  font-family: var(--font-body);
+  font-size: var(--text-xs);
+  font-weight: 500;
+  text-transform: uppercase;
+  letter-spacing: var(--tracking-wide);
+  color: var(--color-text-tertiary);
+  cursor: pointer;
+}
+
+.studioUndo:hover:not(:disabled) {
+  color: var(--color-text-primary);
+}
+
+.studioBtn:disabled,
+.studioUndo:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.studioError {
+  font-family: var(--font-body);
+  font-size: var(--text-sm);
+  color: var(--color-error);
+  margin: var(--space-2) 0 0;
+}
+
 @media (max-width: 767px) {
   .layout {
     grid-template-columns: 1fr;
@@ -500,6 +597,10 @@
 
   .imageCol {
     position: static;
+  }
+
+  .studio {
+    padding: 0 var(--space-4);
   }
 
   .imageWrap {

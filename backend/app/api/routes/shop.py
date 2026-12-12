@@ -2,6 +2,7 @@
 picks. Purchase checks live in purchase_analysis; Shop reads them from there."""
 
 import hashlib
+import json
 import hmac
 import math
 import re
@@ -37,9 +38,12 @@ NEARBY_TTL = 24 * 60 * 60
 _nearby_cache: dict = {}  # (rounded place, gap) -> (time, result); a day is fresh enough for stores
 
 
-def _signature(items: list) -> str:
-    """Changes whenever a piece is added, removed or edited, so the gaps are rewritten."""
+def _signature(items: list, user=None) -> str:
+    """Changes whenever a piece is added, removed or edited, or their preferences change,
+    so the gaps and picks are rewritten."""
     parts = sorted(f"{i.id}:{i.category}:{i.name}" for i in items)
+    if user is not None and user.preferences:
+        parts.append(json.dumps(user.preferences.model_dump(), sort_keys=True))
     return hashlib.sha1("|".join(parts).encode()).hexdigest()
 
 
@@ -55,7 +59,7 @@ async def get_gaps(refresh: bool = False, current_user: User = Depends(get_curre
     if len(wardrobe) < 3:
         return {"success": True, "data": {"gaps": [], "reason": "small_wardrobe"}, "message": ""}
 
-    signature = _signature(wardrobe)
+    signature = _signature(wardrobe, current_user)
     cached = await ShopGaps.find_one(ShopGaps.user_id == current_user.id)
     if cached and cached.signature == signature and cached.gaps and not refresh:
         return {"success": True, "data": {"gaps": [g.model_dump() for g in cached.gaps]}, "message": ""}
@@ -252,7 +256,7 @@ async def get_picks(refresh: bool = False, current_user: User = Depends(get_curr
 
     wardrobe = await WardrobeItem.find(WardrobeItem.user_id == current_user.id).to_list()
     gaps_doc = await ShopGaps.find_one(ShopGaps.user_id == current_user.id)
-    if not gaps_doc or gaps_doc.signature != _signature(wardrobe) or not gaps_doc.gaps:
+    if not gaps_doc or gaps_doc.signature != _signature(wardrobe, current_user) or not gaps_doc.gaps:
         return {"success": True, "data": {"enabled": True, "sample": catalog.is_sample, "picks": [],
                                           "reason": "needs_gaps"}, "message": ""}
 
@@ -306,7 +310,16 @@ async def _build_picks(user, catalog, gaps_doc, wardrobe, key, cached):
     by_ref = {c["ref"]: (shortlist[n][1], c) for n, c in enumerate(candidates)}
 
     dna = user.style_dna
-    style_note = f"Their style: {dna.headline}. {', '.join(dna.style_keywords or [])}." if dna and dna.headline else ""
+    prefs = user.preferences.model_dump() if user.preferences else {}
+    # What they've told PACK about themselves outranks what PACK inferred from the wardrobe
+    style_note = "\n".join(x for x in [
+        f"Their style: {dna.headline}. {', '.join(dna.style_keywords or [])}." if dna and dna.headline else "",
+        f"Their aesthetic: {', '.join(prefs.get('style_aesthetics') or [])}." if prefs.get("style_aesthetics") else "",
+        f"Fit they like: {prefs.get('fit_preference')}." if prefs.get("fit_preference") else "",
+        f"Colours they never wear: {', '.join(prefs.get('colors_to_avoid') or [])}. Never pick a product in these colours."
+        if prefs.get("colors_to_avoid") else "",
+        f"Always remember: {prefs.get('stylist_notes')}" if prefs.get("stylist_notes") else "",
+    ] if x)
     try:
         ranked = await rank_shop_picks([g.model_dump() for g in gaps_doc.gaps], candidates, style_note)
     except Exception:

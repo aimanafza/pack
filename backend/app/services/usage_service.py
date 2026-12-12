@@ -7,11 +7,15 @@ from typing import Literal
 
 from pymongo.errors import DuplicateKeyError
 
-from app.core.plans import limits_for
+from app.core.plans import TESTING_WARDROBE_MAX, limits_for
 from app.models.upload_usage import UploadUsage
 
-Kind = Literal["items_added", "photos_read"]
-_LIMIT_KEY = {"items_added": "items_per_month", "photos_read": "photo_reads_per_month"}
+Kind = Literal["items_added", "photos_read", "studio_shots"]
+_LIMIT_KEY = {
+    "items_added": "items_per_month",
+    "photos_read": "photo_reads_per_month",
+    "studio_shots": "studio_shots_per_month",
+}
 
 
 def current_month(now: datetime = None) -> str:
@@ -67,15 +71,22 @@ async def summary(user) -> dict:
     row = await UploadUsage.find_one(UploadUsage.user_id == user.id, UploadUsage.month == current_month())
     items_used = row.items_added if row else 0
     reads_used = row.photos_read if row else 0
+    shots_used = row.studio_shots if row else 0
     items_left = max(0, limits["items_per_month"] - items_used)
     reads_left = max(0, limits["photo_reads_per_month"] - reads_used)
     return {
         "items": {"used": items_used, "limit": limits["items_per_month"], "left": items_left},
         "photo_reads": {"used": reads_used, "limit": limits["photo_reads_per_month"], "left": reads_left},
+        "studio_shots": {
+            "used": shots_used,
+            "limit": limits["studio_shots_per_month"],
+            "left": max(0, limits["studio_shots_per_month"] - shots_used),
+        },
         # Photos one bulk upload can take: the batch size, or the autofill reads left if fewer.
         # The item limit applies later, when reviewed pieces are added to the wardrobe.
         "batch_max": min(limits["photos_per_batch"], reads_left),
         "photos_per_batch": limits["photos_per_batch"],
+        "wardrobe": {"max": wardrobe_max(user), "count": await wardrobe_count(user)},
         "resets_on": next_reset().date().isoformat(),
         "resets_label": reset_label(),
     }
@@ -84,6 +95,42 @@ async def summary(user) -> dict:
 def items_limit_message(user) -> str:
     limit = limits_for(user)["items_per_month"]
     return f"You've added {limit} new items this month. You can add more on {reset_label()}."
+
+
+def wardrobe_max(user) -> int:
+    """How many pieces this member's wardrobe can hold."""
+    override = getattr(user, "wardrobe_max_override", None)
+    if override:
+        return override
+    plan_max = limits_for(user)["wardrobe_max"]
+    return max(plan_max, TESTING_WARDROBE_MAX) if TESTING_WARDROBE_MAX else plan_max
+
+
+async def wardrobe_count(user) -> int:
+    """Pieces in the wardrobe, plus reviewed ones being added right now."""
+    from app.models.item import WardrobeItem
+    from app.models.wardrobe_draft import WardrobeDraft
+    items = await WardrobeItem.find(WardrobeItem.user_id == user.id).count()
+    saving = await WardrobeDraft.find(WardrobeDraft.user_id == user.id, WardrobeDraft.status == "saving").count()
+    return items + saving
+
+
+async def wardrobe_room(user) -> int:
+    return max(0, wardrobe_max(user) - await wardrobe_count(user))
+
+
+def wardrobe_full_message(user, room: int = 0, wanted: int = 1) -> str:
+    limit = wardrobe_max(user)
+    if room > 0 and wanted > room:
+        return (f"Your wardrobe has room for {room} more {'piece' if room == 1 else 'pieces'} "
+                f"(it holds {limit}). Choose fewer, or remove a piece you don't wear.")
+    return (f"Your wardrobe is full at {limit} pieces. Remove one you don't wear to add another. "
+            "Bigger wardrobes are coming with PACK's paid plan.")
+
+
+def studio_shots_limit_message(user) -> str:
+    limit = limits_for(user)["studio_shots_per_month"]
+    return f"You've made {limit} studio shots this month. You can make more on {reset_label()}."
 
 
 def reads_limit_message(user) -> str:

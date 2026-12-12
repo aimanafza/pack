@@ -2,7 +2,7 @@
   position: fixed;
   inset: 0;
   background: rgba(0, 0, 0, 0.3);
-  z-index: 20;
+  z-index: 200;
 }
 
 .sheet {
@@ -12,8 +12,8 @@
   right: 0;
   background: var(--color-bg-primary);
   border-top: var(--border-default);
-  padding: var(--space-4) 0 var(--space-8);
-  z-index: 21;
+  padding: var(--space-4) 0 calc(var(--space-8) + env(safe-area-inset-bottom, 0px));
+  z-index: 201;
   display: flex;
   flex-direction: column;
   gap: 0;
@@ -75,4 +75,20 @@
 
 .optionMuted .optionLabel {
   color: var(--color-text-tertiary);
+}
+
+/* Laptops: a centred panel, like the restyle one, instead of a sheet along the bottom */
+@media (min-width: 768px) {
+  .sheet {
+    inset: 0;
+    margin: auto;
+    width: min(480px, 90vw);
+    height: fit-content;
+    border: var(--border-default);
+    padding: var(--space-8) 0 var(--space-4);
+  }
+
+  .handle {
+    display: none;
+  }
 }

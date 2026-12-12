@@ -15,6 +15,12 @@ const gramsOf = (item) => Math.round((item.estimated_weight_kg || 0) * 1000)
 function buildApprovedItems(trip) {
   if (!trip?.packing_list) return []
   const approvedSet = new Set(trip.approved_outfits ?? [])
+  // The approved travel look is worn on the journey: on the traveller, not in the bag
+  const worn = new Set(
+    trip.packing_list.outfits
+      .filter((o) => o.travel_outfit && approvedSet.has(o.name))
+      .flatMap((o) => o.items.map(itemKey))
+  )
   const seen = new Set()
   const items = []
   for (const outfit of trip.packing_list.outfits) {
@@ -23,7 +29,7 @@ function buildApprovedItems(trip) {
       const key = itemKey(item)
       if (!seen.has(key)) {
         seen.add(key)
-        items.push({ ...item, outfitLabel: outfit.name })
+        items.push({ ...item, outfitLabel: outfit.name, worn: worn.has(key) })
       }
     }
   }
@@ -133,7 +139,9 @@ export default function PackingPage() {
   }, [trip, initialized])
 
   const allItems = useMemo(() => buildApprovedItems(trip), [trip])
-  const grouped = useMemo(() => groupByCategory(allItems), [allItems])
+  const wornItems = useMemo(() => allItems.filter((i) => i.worn), [allItems])
+  const bagItems = useMemo(() => allItems.filter((i) => !i.worn), [allItems])
+  const grouped = useMemo(() => groupByCategory(bagItems), [bagItems])
   const reserved = useMemo(() => trip?.reserved_items ?? [], [trip])
   const bags = trip?.bags ?? []
 
@@ -143,7 +151,7 @@ export default function PackingPage() {
   const allPacked = total > 0 && checkedCount === total
 
   // What the scale at the airport sees: clothes, other items, and the bags themselves
-  const clothesGrams = allItems.reduce((s, i) => s + gramsOf(i), 0)
+  const clothesGrams = bagItems.reduce((s, i) => s + gramsOf(i), 0)
   const reservedGrams = reserved.reduce((s, r) => s + (r.weight_grams || 0), 0)
   const emptyBagGrams = bags.reduce((s, b) => s + (b.empty_bag_weight_grams || 0), 0)
   const totalGrams = clothesGrams + reservedGrams + emptyBagGrams
@@ -152,12 +160,26 @@ export default function PackingPage() {
   const remainingGrams = limitGrams - totalGrams
 
   const plan = trip?.packing_plan
-  const planCurrent = planIsCurrent(plan, allItems, reserved, bags)
+  const planCurrent = planIsCurrent(plan, bagItems, reserved, bags)
   const itemsByKey = useMemo(() => {
-    const map = new Map(allItems.map((i) => [itemKey(i), i]))
+    const map = new Map(bagItems.map((i) => [itemKey(i), i]))
     for (const r of reserved) map.set(reservedKey(r), { ...r, reserved: true })
     return map
-  }, [allItems, reserved])
+  }, [bagItems, reserved])
+
+  const wornSection = wornItems.length > 0 && (
+    <section className={styles.categorySection}>
+      <div className={styles.categoryHeader}>
+        <p className={styles.categoryLabel}>Wear to travel</p>
+        <span className={styles.categoryWeight}>Not in the bag</span>
+      </div>
+      <div className={styles.categoryItems}>
+        {wornItems.map((item) => (
+          <PackingRow key={itemKey(item)} item={item} checked={isChecked(item)} onCheck={handleCheck} unit={unit} />
+        ))}
+      </div>
+    </section>
+  )
 
   async function handleCheck(item, checked) {
     const key = itemKey(item)
@@ -313,6 +335,7 @@ export default function PackingPage() {
 
             {showBagView ? (
               <div className={styles.checklist}>
+                {wornSection}
                 {plan.tips.length > 0 && (
                   <section className={styles.tips}>
                     <p className={styles.sectionLabel}>How to pack</p>
@@ -354,6 +377,7 @@ export default function PackingPage() {
               </div>
             ) : (
               <div className={styles.checklist}>
+                {wornSection}
                 {[...grouped.entries()].map(([category, items]) => (
                   <section key={category} className={styles.categorySection}>
                     <div className={styles.categoryHeader}>

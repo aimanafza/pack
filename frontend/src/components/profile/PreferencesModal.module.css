@@ -80,13 +80,14 @@
   margin-bottom: 0;
 }
 
+/* Small uppercase sans, like every other label in PACK */
 .sectionLabel {
-  font-family: var(--font-display);
-  font-size: 11px;
-  font-weight: 400;
+  font-family: var(--font-body);
+  font-size: var(--text-xs);
+  font-weight: 500;
   text-transform: uppercase;
-  letter-spacing: 0.12em;
-  color: var(--color-text-secondary);
+  letter-spacing: var(--tracking-wider);
+  color: var(--color-text-tertiary);
   margin: 0;
 }
 

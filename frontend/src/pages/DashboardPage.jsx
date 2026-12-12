@@ -140,6 +140,7 @@ export default function DashboardPage() {
   const { goToNewTrip, gateOpen, missing, closeGate } = useNewTrip()
   const { checkToday } = useDailyStyling()
   const [showUpload, setShowUpload] = useState(false)
+  const [extensionSoon, setExtensionSoon] = useState(false)
   const [pendingAnalysesCount, setPendingAnalysesCount] = useState(0)
 
   useEffect(() => {
@@ -180,16 +181,19 @@ export default function DashboardPage() {
     else clearCachedCarpet()
   }, [profileLoaded, user?.dashboard_carpet_url])
 
-  // Ask the server once per visit whether a carpet can be made. Only wait for it
-  // when generation actually started, and stop checking after about 3 minutes.
+  // Ask the server once per visit whether a picture can be made: the first one at three
+  // different looks, a new one after three more. The current picture stays up while the
+  // next is made; it swaps in when the address changes. Checks stop after about 3 minutes.
+  const hasProfile = profileLoaded
   useEffect(() => {
-    if (!profileLoaded || user.dashboard_carpet_url) return
+    if (!hasProfile) return
     let cancelled = false
     let timer
+    const current = useStore.getState().user?.dashboard_carpet_url || null
     api.post('/api/v1/profile/generate-carpet').then(({ data }) => {
       const result = data.data || {}
       if (cancelled) return
-      if (result.status === 'ready' && result.dashboard_carpet_url) {
+      if (result.status === 'ready' && result.dashboard_carpet_url && result.dashboard_carpet_url !== current) {
         updateUser({ dashboard_carpet_url: result.dashboard_carpet_url })
       } else if (result.status === 'generating') {
         let checks = 0
@@ -197,7 +201,8 @@ export default function DashboardPage() {
           checks += 1
           if (checks > CARPET_MAX_CHECKS) return clearInterval(timer)
           api.get('/api/v1/auth/me').then(({ data }) => {
-            if (!cancelled && data.data?.dashboard_carpet_url) {
+            const next = data.data?.dashboard_carpet_url
+            if (!cancelled && next && next !== current) {
               setUser(data.data)
               clearInterval(timer)
             }
@@ -209,7 +214,7 @@ export default function DashboardPage() {
       cancelled = true
       clearInterval(timer)
     }
-  }, [profileLoaded, user?.dashboard_carpet_url])
+  }, [hasProfile]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Hero background: carpet image if there is one, otherwise the first wardrobe item.
   // Until the profile is known, use the carpet cached on this device (or nothing),
@@ -257,7 +262,20 @@ export default function DashboardPage() {
                 <span className={styles.actionLabel}>MY WARDROBE</span>
               </button>
 
-              {user?.extension_connected ? (
+              {/* The extension is in testing: only accounts given access can get it */}
+              {!user?.extension_access ? (
+                <button
+                  className={`${styles.actionCard} ${styles.actionSoon}`}
+                  onClick={() => setExtensionSoon(true)}
+                  type="button"
+                  aria-disabled="true"
+                >
+                  <span className={styles.actionIcon}><IconExtension /></span>
+                  <span className={styles.actionLabel} aria-live="polite">
+                    {extensionSoon ? 'COMING SOON' : 'GET EXTENSION'}
+                  </span>
+                </button>
+              ) : user?.extension_connected ? (
                 <button
                   className={styles.actionCard}
                   onClick={() => navigate('/shop')}

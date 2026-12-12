@@ -40,7 +40,9 @@ export default function DayPlanSheet({
   const pieces = outfitItems(outfit, byId)
   const picked = look?.status === 'chosen' && look?.chosen_outfit_index === index
   const weather = look?.weather_summary
-    || (forecast ? `${forecast.high_c}°C · ${forecast.condition}` : '')
+    || (forecast
+      ? `${forecast.source === 'typical' ? 'Usually ' : ''}${forecast.high_c}°C · ${forecast.condition}`
+      : '')
 
   async function pick() {
     setSaving(true)
@@ -168,7 +170,7 @@ export default function DayPlanSheet({
               <>
                 <p className={styles.emptyText}>
                   Nothing planned yet. PACK styles three looks from your wardrobe
-                  {forecast ? ' for the forecast' : ''}{trip ? ` and your trip to ${trip.destination}` : ''}.
+                  {forecast ? (forecast.source === 'typical' ? ' for the usual weather' : ' for the forecast') : ''}{trip ? ` and your trip to ${trip.destination}` : ''}.
                 </p>
                 {error && <p className={styles.error} role="alert">{error}</p>}
                 <button type="button" className={styles.btnPrimary} onClick={style}>Style this day</button>

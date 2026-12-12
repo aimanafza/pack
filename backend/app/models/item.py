@@ -29,6 +29,9 @@ class WardrobeItem(Document):
     season: List[str] = []
     image_url: str
     cloudinary_public_id: str
+    # Set while a studio shot is showing: the member's own photo, kept so they can go back
+    original_image_url: str = ""
+    original_public_id: str = ""
     notes: str = ""
     source_url: str = ""      # the shop page it came from, for pieces added from a purchase check
     source_label: str = ""    # how to name that link, e.g. "Prada kitten heel pump"
