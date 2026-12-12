@@ -8,6 +8,11 @@ import SiteFooter from '../components/site/SiteFooter.jsx'
 import BottomNav from '../components/layout/BottomNav.jsx'
 import PageWrapper from '../components/layout/PageWrapper.jsx'
 import { clearAvatarDraft, readAvatarDraft, writeAvatarDraft } from '../utils/avatarDraft.js'
+import ChoicePills from '../components/wardrobe/ChoicePills.jsx'
+import { GENDERS, preferencesFrom } from '../components/profile/PreferencesFields.jsx'
+import { heightLabel, useHeightUnit } from '../utils/height.js'
+import { IMAGE_ACCEPT, normalizeImage } from '../utils/images.js'
+import { forgetProfileTab } from '../utils/tabMemory.js'
 
 // The new-avatar flow, one screen each, shown in the step bar at the top
 const BUILD_STEPS = ['Photos', 'Details', 'Fit', 'Base outfit', 'Style', 'Choose']
@@ -32,9 +37,12 @@ function AvatarBuilderFor({ user }) {
   const existingAvatar = user?.avatar
   const [showHub, setShowHub] = useState(() => !readAvatarDraft(user?.id))
 
-  // If avatar exists and hub is shown, show update hub; otherwise build flow
+  // If avatar exists and hub is shown, show update hub; otherwise build flow.
+  // Without a gender on file, ask that first: the avatar is drawn to match it.
   let screen
-  if (existingAvatar?.base_url && showHub) {
+  if (!user?.preferences?.gender) {
+    screen = <StepGender />
+  } else if (existingAvatar?.base_url && showHub) {
     screen = <UpdateAvatar avatar={existingAvatar} onStartBuild={() => setShowHub(false)} />
   } else if (existingAvatar?.base_url && !showHub) {
     screen = (
@@ -99,6 +107,48 @@ function StepLayout({ step, title, body, wide = false, children }) {
       </div>
       <div className={styles.stepBody}>{children}</div>
     </section>
+  )
+}
+
+// ─── Gender, asked once before any avatar is made ───────────────────────────
+function StepGender() {
+  const user = useStore((s) => s.user)
+  const updatePreferences = useStore((s) => s.updatePreferences)
+  const [gender, setGender] = useState('')
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState('')
+
+  async function save() {
+    setSaving(true)
+    setError('')
+    try {
+      const { data } = await api.patch('/api/v1/auth/me/preferences', { ...preferencesFrom(user?.preferences), gender })
+      updatePreferences(data.data.preferences)
+    } catch {
+      setError("That didn't save. Check your connection and try again.")
+      setSaving(false)
+    }
+  }
+
+  return (
+    <StepLayout
+      title="First, how do you identify?"
+      body={<p>PACK draws your avatar and every look to match, alongside your photos.</p>}
+    >
+      <p className={styles.prefSectionLabel} id="avatar-gender">Gender</p>
+      <ChoicePills
+        options={GENDERS}
+        value={gender}
+        onChange={setGender}
+        labelledBy="avatar-gender"
+        customPlaceholder="Or describe it in your own words"
+        customLabel="Describe your gender in your own words"
+      />
+      {error && <p className={styles.errorMsg} role="alert">{error}</p>}
+      <button type="button" className={styles.btnPrimary} onClick={save} disabled={!gender || saving}>
+        {saving ? 'Saving...' : 'Continue'}
+      </button>
+    </StepLayout>
   )
 }
 
@@ -197,7 +247,7 @@ function BuildAvatar({ defaultAppearance, defaultFitProfile, defaultPreferences,
         {currentStep === 2 && <StepConfirm analysis={analysis} saved={partial.confirm} onDraft={keep('confirm')} onNext={handleStep2Complete} />}
         {currentStep === 3 && <StepFitProfile saved={partial.fit || fitProfile} onDraft={keep('fit')} onNext={handleStep3Complete} />}
         {currentStep === 4 && <StepBaseOutfit value={partial.outfit || baseOutfit} onDraft={keep('outfit')} onNext={handleStep4Complete} />}
-        {currentStep === 5 && <StepPreferences analysis={analysis} saved={partial.prefs} onDraft={keep('prefs')} onNext={handleStep5Complete} />}
+        {currentStep === 5 && <StepPreferences appearance={confirmedAppearance} saved={partial.prefs} onDraft={keep('prefs')} onNext={handleStep5Complete} />}
         {currentStep === 6 && (
           <StepGenerate
             photoUrls={photoUrls}
@@ -499,6 +549,7 @@ function QuickRegenerate({ avatar, onBack }) {
 
 function EditDetails({ avatar, onBack }) {
   const navigate = useNavigate()
+  const heightUnit = useHeightUnit()
   const updateUser = useStore((s) => s.updateUser)
   const saved = avatar.appearance || {}
   const savedFit = avatar.fit_profile || {}
@@ -682,11 +733,11 @@ function EditDetails({ avatar, onBack }) {
                 <div key={field} className={styles.fitSection}>
                   <div className={styles.fitSectionHead}>
               <p className={styles.fitSectionLabel}>{FIT_LABELS[field]}</p>
-              {FIT_HINTS[field] && <p className={styles.fitSectionHint}>{FIT_HINTS[field]}</p>}
+              {FIT_HINTS[field] && <p className={styles.fitSectionHint}>{fitHint(field, heightUnit)}</p>}
             </div>
                   <div className={styles.pillGroup}>
                     {options.map((opt) => (
-                      <button key={opt} type="button" className={`${styles.pill} ${fit[field] === opt ? styles.pillActive : ''}`} onClick={() => toggleFit(field, opt)}>{opt}</button>
+                      <button key={opt} type="button" className={`${styles.pill} ${fit[field] === opt ? styles.pillActive : ''}`} onClick={() => toggleFit(field, opt)}>{field === 'height' ? heightLabel(opt, heightUnit) : opt}</button>
                     ))}
                   </div>
                 </div>
@@ -761,9 +812,9 @@ function UploadZone({ label, hint, preview, inputRef, onChange }) {
         <input
           ref={inputRef}
           type="file"
-          accept="image/*"
+          accept={IMAGE_ACCEPT}
           className={styles.hiddenInput}
-          onChange={(e) => onChange(e.target.files?.[0] || null)}
+          onChange={(e) => { const f = e.target.files?.[0]; if (f) normalizeImage(f).then(onChange).catch(() => onChange(null)) }}
         />
       </div>
       <span className={styles.uploadZoneLabel}>{label}</span>
@@ -937,9 +988,21 @@ function StepConfirm({ analysis, saved, onDraft, onNext }) {
         ))}
       </div>
       <div className={styles.actions}>
-        <button className={styles.btnPrimary} onClick={handleContinue} type="button" disabled={!allConfirmed}>
+        <button
+          className={styles.btnPrimary}
+          onClick={handleContinue}
+          type="button"
+          disabled={!allConfirmed}
+          aria-describedby={allConfirmed ? undefined : 'confirm-hint'}
+          title={allConfirmed ? undefined : 'Confirm each one by clicking Looks right'}
+        >
           Continue
         </button>
+        {!allConfirmed && (
+          <p id="confirm-hint" className={styles.actionHint}>
+            Confirm each one with Looks right to continue. {CONFIRM_CARDS.filter((c) => confirmed[c.key]).length} of {CONFIRM_CARDS.length} done.
+          </p>
+        )}
       </div>
     </StepLayout>
   )
@@ -962,7 +1025,16 @@ const FIT_HINTS = {
   inseam: 'Measure the inside of your leg, from the top of your inner thigh down to your ankle bone. Short is under 30 inches (76 cm), regular is 30 to 32, long is 33 or more.',
 }
 
+// The height hint gives the conversion the other way round in centimetres
+function fitHint(field, heightUnit) {
+  if (field === 'height' && heightUnit === 'cm') {
+    return 'Stand straight against a wall without shoes, and measure from the floor to the top of your head.'
+  }
+  return FIT_HINTS[field]
+}
+
 function StepFitProfile({ saved, onDraft, onNext }) {
+  const heightUnit = useHeightUnit()
   const [fit, setFit] = useState({ shirt_size: '', waist_size: '', dress_size: '', height: '', inseam: '', ...(saved || {}) })
   useEffect(() => { onDraft?.(fit) }, [fit]) // eslint-disable-line react-hooks/exhaustive-deps
   function toggle(field, value) {
@@ -979,11 +1051,11 @@ function StepFitProfile({ saved, onDraft, onNext }) {
           <div key={field} className={styles.fitSection}>
             <div className={styles.fitSectionHead}>
               <p className={styles.fitSectionLabel}>{FIT_LABELS[field]}</p>
-              {FIT_HINTS[field] && <p className={styles.fitSectionHint}>{FIT_HINTS[field]}</p>}
+              {FIT_HINTS[field] && <p className={styles.fitSectionHint}>{fitHint(field, heightUnit)}</p>}
             </div>
             <div className={styles.pillGroup}>
               {options.map((opt) => (
-                <button key={opt} type="button" className={`${styles.pill} ${fit[field] === opt ? styles.pillActive : ''}`} onClick={() => toggle(field, opt)}>{opt}</button>
+                <button key={opt} type="button" className={`${styles.pill} ${fit[field] === opt ? styles.pillActive : ''}`} onClick={() => toggle(field, opt)}>{field === 'height' ? heightLabel(opt, heightUnit) : opt}</button>
               ))}
             </div>
           </div>
@@ -1024,7 +1096,9 @@ const OUTFIT_GROUPS = [
 const DEFAULT_OUTFIT = 'top_white_jeans'
 
 function StepBaseOutfit({ value, onDraft, onNext }) {
-  const [outfit, setOutfit] = useState(value || DEFAULT_OUTFIT)
+  // Menswear first for men; everyone else starts on womenswear and can switch
+  const gender = useStore((s) => s.user?.preferences?.gender)
+  const [outfit, setOutfit] = useState(value || (gender === 'man' ? 'tee_jeans' : DEFAULT_OUTFIT))
   useEffect(() => { onDraft?.(outfit) }, [outfit]) // eslint-disable-line react-hooks/exhaustive-deps
   const startGroup = OUTFIT_GROUPS.find((g) => g.options.some((o) => o.key === outfit))?.key || 'women'
   const [group, setGroup] = useState(startGroup)
@@ -1097,9 +1171,10 @@ const MAKEUP_OPTIONS = [
   { value: 'match_photos', label: 'Match my photos' },
 ]
 
-function StepPreferences({ analysis, saved, onDraft, onNext }) {
-  const [hairColor, setHairColor] = useState(saved?.hairColor ?? (analysis?.hair_color || ''))
-  const [hairStyle, setHairStyle] = useState(saved?.hairStyle ?? [analysis?.hair_texture, analysis?.hair_length].filter(Boolean).join(', '))
+// Hair was confirmed on "Is this you?", so it isn't asked again here
+function StepPreferences({ appearance, saved, onDraft, onNext }) {
+  const hairColor = appearance?.hair_color || ''
+  const hairStyle = [appearance?.hair_texture, appearance?.hair_length].filter(Boolean).join(', ')
   const [hijab, setHijab] = useState(saved?.hijab ?? false)
   const [glasses, setGlasses] = useState(saved?.glasses ?? false)
   const [tattoos, setTattoos] = useState(saved?.tattoos ?? false)
@@ -1109,8 +1184,8 @@ function StepPreferences({ analysis, saved, onDraft, onNext }) {
   const [vibe, setVibe] = useState(saved?.vibe ?? '')
   const [makeup, setMakeup] = useState(saved?.makeup ?? '')
   useEffect(() => {
-    onDraft?.({ hairColor, hairStyle, hijab, glasses, tattoos, tattooDescription, piercings, otherFeatures, vibe, makeup })
-  }, [hairColor, hairStyle, hijab, glasses, tattoos, tattooDescription, piercings, otherFeatures, vibe, makeup]) // eslint-disable-line react-hooks/exhaustive-deps
+    onDraft?.({ hijab, glasses, tattoos, tattooDescription, piercings, otherFeatures, vibe, makeup })
+  }, [hijab, glasses, tattoos, tattooDescription, piercings, otherFeatures, vibe, makeup]) // eslint-disable-line react-hooks/exhaustive-deps
 
   function handleBuild() {
     const featuresPreserve = []
@@ -1130,16 +1205,6 @@ function StepPreferences({ analysis, saved, onDraft, onNext }) {
 
       <div className={styles.prefSection}>
         <p className={styles.prefSectionLabel}>HAIR</p>
-        <div className={styles.prefFieldRow}>
-          <div className={styles.prefField}>
-            <label className={styles.prefFieldLabel}>Hair color</label>
-            <input className={styles.prefInput} value={hairColor} onChange={(e) => setHairColor(e.target.value)} placeholder="e.g. dark brown" />
-          </div>
-          <div className={styles.prefField}>
-            <label className={styles.prefFieldLabel}>Hair style</label>
-            <input className={styles.prefInput} value={hairStyle} onChange={(e) => setHairStyle(e.target.value)} placeholder="e.g. wavy, shoulder-length" />
-          </div>
-        </div>
         <label className={styles.toggleRow}>
           <span className={styles.toggleLabel}>I wear hijab</span>
           <button type="button" className={`${styles.toggleBtn} ${hijab ? styles.toggleBtnOn : ''}`} onClick={() => setHijab((v) => !v)} aria-pressed={hijab}>
@@ -1239,7 +1304,7 @@ function ExtraUploadZone({ label, preview, inputRef, onChange }) {
           ? <img src={preview} alt={label} className={styles.uploadZonePreview} />
           : <span className={styles.uploadZonePlaceholder}>+</span>
         }
-        <input ref={inputRef} type="file" accept="image/*" className={styles.hiddenInput} onChange={(e) => onChange(e.target.files?.[0] || null)} />
+        <input ref={inputRef} type="file" accept={IMAGE_ACCEPT} className={styles.hiddenInput} onChange={(e) => { const f = e.target.files?.[0]; if (f) normalizeImage(f).then(onChange).catch(() => onChange(null)) }} />
       </div>
       <span className={styles.uploadZoneLabel}>{label}</span>
     </div>
@@ -1382,8 +1447,9 @@ function StepGenerate({ photoUrls, appearance, fitProfile, preferences, saved, o
         preferences,
       })
       updateUser({ avatar: { base_url: data.data.base_url } })
-      // Saved: the draft has done its job
+      // Saved: the draft has done its job, and Profile opens at its top again
       onSaved?.()
+      forgetProfileTab()
       if (fromOnboarding) {
         // The avatar was onboarding's last step: it's finished, so Home is next
         updateUser({ onboarded: true })

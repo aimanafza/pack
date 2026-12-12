@@ -4,6 +4,7 @@ import { motion, AnimatePresence } from 'framer-motion'
 import api from '../../utils/api'
 import styles from './StyleThisItemModal.module.css'
 import Chevron from '../ui/Chevron.jsx'
+import { IMAGE_ACCEPT, isImageFile, normalizeImages } from '../../utils/images.js'
 
 const LOADING_LINES = [
   'Reading your wardrobe…',
@@ -89,9 +90,9 @@ export default function StyleThisItemModal({ item, onClose, onLooksApproved }) {
     addFiles(files)
   }
 
-  function addFiles(files) {
+  async function addFiles(picked) {
     const remaining = 3 - inspirationFiles.length
-    const toAdd = files.slice(0, remaining)
+    const toAdd = await normalizeImages(picked.slice(0, remaining))
     const newPreviews = toAdd.map(f => URL.createObjectURL(f))
     setInspirationFiles(prev => [...prev, ...toAdd])
     setInspirationPreviews(prev => [...prev, ...newPreviews])
@@ -105,7 +106,7 @@ export default function StyleThisItemModal({ item, onClose, onLooksApproved }) {
 
   function handleDrop(e) {
     e.preventDefault()
-    const files = Array.from(e.dataTransfer.files).filter(f => f.type.startsWith('image/'))
+    const files = Array.from(e.dataTransfer.files).filter(isImageFile)
     addFiles(files)
   }
 
@@ -323,7 +324,7 @@ export default function StyleThisItemModal({ item, onClose, onLooksApproved }) {
                 <input
                   ref={fileInputRef}
                   type="file"
-                  accept="image/*"
+                  accept={IMAGE_ACCEPT}
                   multiple
                   className={styles.hiddenInput}
                   onChange={handleFileChange}

@@ -36,9 +36,23 @@ export default function RegisterPage() {
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
 
+  // The invited email comes from the invite itself, so it's filled in and can't be mistyped
+  const [invitedEmail, setInvitedEmail] = useState('')
+
   useEffect(() => {
     // No token in the address: the link is broken or wasn't issued
-    if (!token) navigate('/', { replace: true })
+    if (!token) {
+      navigate('/', { replace: true })
+      return
+    }
+    api.get(`/api/v1/auth/invite/${encodeURIComponent(token)}`)
+      .then(({ data }) => {
+        setInvitedEmail(data.data.email)
+        setEmail(data.data.email)
+      })
+      .catch((err) => {
+        if (err.response?.status === 404) setError(err.response.data.detail)
+      })
   }, [token, navigate])
 
   const ready = name.trim() && email.trim() && passwordPasses(password) && confirm === password
@@ -106,9 +120,12 @@ export default function RegisterPage() {
                 onChange={(e) => setEmail(e.target.value)}
                 className={styles.input}
                 disabled={loading}
+                readOnly={!!invitedEmail}
                 aria-describedby="email-hint"
               />
-              <p id="email-hint" className={styles.hint}>Use the email your invite was sent to.</p>
+              <p id="email-hint" className={styles.hint}>
+                {invitedEmail ? 'The email your invite was sent to.' : 'Use the email your invite was sent to.'}
+              </p>
             </div>
 
             <PasswordFields

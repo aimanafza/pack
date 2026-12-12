@@ -259,6 +259,65 @@
 }
 
 /* ── Pictures ───────────────────────────────────────── */
+/* A top, a bottom, shoes: ticked off as they land in the wardrobe */
+.starter {
+  list-style: none;
+  margin: var(--space-6) 0 0;
+  padding: 0;
+  border-top: var(--border-thin);
+}
+
+.starterItem,
+.starterDone {
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 44px;
+  border-bottom: var(--border-thin);
+  font-family: var(--font-body);
+  font-size: var(--text-sm);
+  color: var(--color-text-secondary);
+}
+
+.starterDone {
+  color: var(--color-text-primary);
+}
+
+.starterMark {
+  font-size: var(--text-sm);
+  color: var(--color-text-primary);
+}
+
+.starterCount {
+  font-size: var(--text-xs);
+  letter-spacing: var(--tracking-wide);
+  text-transform: uppercase;
+  color: var(--color-text-tertiary);
+}
+
+.starterNote {
+  margin: var(--space-4) 0 0;
+  font-family: var(--font-body);
+  font-size: var(--text-sm);
+  line-height: var(--leading-relaxed, 1.6);
+  color: var(--color-text-tertiary);
+}
+
+/* The style questions, in the copy column */
+.prefsForm {
+  display: flex;
+  flex-direction: column;
+  margin-top: var(--space-6);
+}
+
+.prefsError {
+  margin: var(--space-4) 0 0;
+  font-family: var(--font-body);
+  font-size: var(--text-sm);
+  color: var(--color-error);
+}
+
 .visual {
   display: flex;
   justify-content: center;
@@ -325,6 +384,19 @@
   /* The card's width follows the screen's height, so the whole photo always fits:
      a look is 640 by 794, about 0.8 as wide as it is tall */
   max-width: min(360px, calc(min(520px, 60dvh) * 0.8));
+}
+
+/* Two looks side by side, each the same shape as a single look */
+.lookPair {
+  margin: 0;
+  width: 100%;
+  max-width: min(460px, calc(min(520px, 60dvh) * 0.8 * 2));
+}
+
+.lookPairRow {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
 }
 
 /* The look's own shape, never cropped */
@@ -445,6 +517,10 @@
     max-width: 220px;
   }
 
+  .lookPair {
+    max-width: 320px;
+  }
+
   .verdict {
     font-size: 24px;
   }
@@ -504,4 +580,74 @@
 /* Good and bad photo examples, under the wardrobe step's instructions */
 .photoGuide {
   margin: var(--space-6) 0 var(--space-2);
+}
+
+/* Your days: weather and calendar, each in its own block */
+.daysBlock {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2);
+  padding: var(--space-5) 0;
+  border-top: var(--border-thin);
+}
+
+.daysBlock + .daysBlock {
+  margin-top: 0;
+}
+
+.daysBlock > div {
+  align-self: stretch;
+}
+
+.daysLabel {
+  margin: 0;
+  font-family: var(--font-body);
+  font-size: var(--text-xs);
+  font-weight: 500;
+  letter-spacing: var(--tracking-wide);
+  text-transform: uppercase;
+  color: var(--color-text-secondary);
+}
+
+.daysOptional {
+  margin-left: var(--space-2);
+  text-transform: none;
+  letter-spacing: 0;
+  font-weight: 400;
+}
+
+.daysHint {
+  margin: 0;
+  font-family: var(--font-body);
+  font-size: var(--text-sm);
+  line-height: 1.6;
+  color: var(--color-text-primary);
+}
+
+.daysDone {
+  margin: 0;
+  font-family: var(--font-body);
+  font-size: var(--text-sm);
+  font-weight: 500;
+  color: var(--color-text-primary);
+}
+
+.daysBtn {
+  min-height: 48px;
+  padding: 0 var(--space-6);
+  background: transparent;
+  border: 1px solid var(--color-text-primary);
+  font-family: var(--font-body);
+  font-size: var(--text-xs);
+  font-weight: 500;
+  letter-spacing: var(--tracking-wide);
+  text-transform: uppercase;
+  color: var(--color-text-primary);
+  cursor: pointer;
+}
+
+.daysBtn:hover:not(:disabled) {
+  background: var(--color-text-primary);
+  color: var(--color-text-inverse);
 }

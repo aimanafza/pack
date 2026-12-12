@@ -14,6 +14,8 @@ from app.services import usage_service
 from app.services.claude_service import analyse_wardrobe_item_image
 from app.models.item import WardrobeItem
 from app.services.cloudinary_service import delete_wardrobe_item, upload_wardrobe_item
+from app.services.photo_pieces import advice_for, clean_box, crop_url, padded, pieces_of
+from app.services.studio_service import forget_tries
 from pymongo.errors import DuplicateKeyError
 
 logger = logging.getLogger(__name__)
@@ -105,15 +107,25 @@ async def read_draft(draft_id) -> None:
             return
         await draft.set({"status": "reading", "updated_at": datetime.utcnow()})
         try:
-            result = await analyse_wardrobe_item_image(draft.image_url)
+            result = await analyse_wardrobe_item_image(draft.image_url, focus=draft.focus)
         except Exception:
             logger.exception("Draft read crashed for %s", draft_id)
             result = {}
 
+        # A photo of a whole outfit: each piece becomes its own draft, read on its own
+        pieces = [] if draft.focus else pieces_of(result)
+        if pieces:
+            await _split(draft, result, pieces)
+            return
+
         if result:
+            from_outfit = bool(draft.split_from)
+            advice = advice_for(result, from_outfit)
             await draft.set({
                 "status": "ready",
                 "fields": fields_from_analysis(result).model_dump(),
+                "box": clean_box(result.get("box")) or [],
+                "photo_advice": advice,
                 "error": "",
                 "updated_at": datetime.utcnow(),
             })
@@ -124,6 +136,49 @@ async def read_draft(draft_id) -> None:
         user = await User.get(draft.user_id)
         if user:
             await usage_service.release(user, "photos_read")
+
+
+async def _split(draft: WardrobeDraft, result: dict, pieces: list) -> None:
+    """Turn one outfit photo into a draft per piece. The first piece keeps this draft;
+    the rest are new drafts in the same batch. All of them share the one photo, each
+    showing its own part of it."""
+    size = result.get("photo_size")
+    whole = draft.image_url
+    now = datetime.utcnow()
+    ids = []
+    for index, piece in enumerate(pieces):
+        url = crop_url(whole, padded(piece["box"]), size)
+        if index == 0:
+            await draft.set({"image_url": url, "focus": piece["name"], "split_from": str(draft.id),
+                             "status": "queued", "updated_at": now})
+            ids.append(draft.id)
+            continue
+        extra = WardrobeDraft(
+            user_id=draft.user_id, batch_id=draft.batch_id, status="queued",
+            image_url=url, image_public_id=draft.image_public_id,
+            focus=piece["name"], split_from=str(draft.id),
+            created_at=draft.created_at + timedelta(milliseconds=index), updated_at=now,
+        )
+        await extra.insert()
+        ids.append(extra.id)
+    logger.info("Split draft %s into %d pieces", draft.id, len(ids))
+    for draft_id in ids:
+        asyncio.create_task(read_draft(draft_id))
+
+
+async def _drop_photo(draft: WardrobeDraft) -> None:
+    """Delete the draft's photo, unless other pieces cut from the same photo still need it."""
+    others = await WardrobeDraft.find(
+        WardrobeDraft.image_public_id == draft.image_public_id,
+        {"_id": {"$ne": draft.id}},
+        {"status": {"$ne": "saved"}},
+    ).count()
+    if others:
+        return
+    try:
+        await delete_wardrobe_item(draft.image_public_id)
+    except Exception:
+        logger.exception("Couldn't delete draft photo %s", draft.image_public_id)
 
 
 async def requeue_stale(user_id) -> list:
@@ -166,6 +221,14 @@ async def save_draft(draft_id) -> None:
         if not await WardrobeItem.get(draft.id):
             try:
                 stored = await upload_wardrobe_item(draft.image_url, str(draft.user_id))
+                # The studio shot they chose becomes the photo; theirs stays as the original
+                original = None
+                if draft.use_studio and draft.studio_url:
+                    try:
+                        studio = await upload_wardrobe_item(draft.studio_url, str(draft.user_id))
+                        original, stored = stored, studio
+                    except Exception:
+                        logger.exception("Saving the chosen studio shot failed for draft %s", draft_id)
             except Exception:
                 logger.exception("Saving draft %s failed", draft_id)
                 await draft.set({"status": "save_failed", "error": SAVE_FAILED_MESSAGE, "updated_at": datetime.utcnow()})
@@ -190,18 +253,21 @@ async def save_draft(draft_id) -> None:
                 weight_grams=f.weight_grams or 300,
                 image_url=stored["url"],
                 cloudinary_public_id=stored["public_id"],
+                original_image_url=original["url"] if original else "",
+                original_public_id=original["public_id"] if original else "",
             )
             try:
                 await item.insert()
             except DuplicateKeyError:
-                # Another run saved it first; drop the extra photo this run uploaded
+                # Another run saved it first; drop the extra photos this run uploaded
                 await delete_wardrobe_item(stored["public_id"])
+                if original:
+                    await delete_wardrobe_item(original["public_id"])
 
-        try:
-            await delete_wardrobe_item(draft.image_public_id)
-        except Exception:
-            logger.exception("Couldn't delete draft photo %s", draft.image_public_id)
+        # Saved first, so the last piece of a shared outfit photo sees no one else needs it
         await draft.set({"status": "saved", "item_id": draft.id, "error": "", "updated_at": datetime.utcnow()})
+        await _drop_photo(draft)
+        await _drop_studio(draft)
 
 
 async def sweep_expired(user_id) -> None:
@@ -216,10 +282,35 @@ async def sweep_expired(user_id) -> None:
         await discard(draft)
 
 
-async def discard(draft: WardrobeDraft) -> None:
-    if draft.status not in ("saved",):
+async def _drop_studio(draft: WardrobeDraft) -> None:
+    """The temporary studio shot: kept in the wardrobe by now if chosen, so it can go."""
+    await forget_tries(draft.user_id, str(draft.id))
+    if draft.studio_public_id:
         try:
-            await delete_wardrobe_item(draft.image_public_id)
+            await delete_wardrobe_item(draft.studio_public_id)
         except Exception:
-            logger.exception("Couldn't delete draft photo %s", draft.image_public_id)
+            logger.exception("Couldn't delete studio preview %s", draft.studio_public_id)
+
+
+async def replace_photo(draft: WardrobeDraft, stored: dict) -> None:
+    """The member cropped the photo: the crop becomes this piece's own photo. The old
+    one goes unless other pieces cut from the same outfit photo still use it."""
+    old = WardrobeDraft(user_id=draft.user_id, batch_id=draft.batch_id,
+                        image_url=draft.image_url, image_public_id=draft.image_public_id)
+    old.id = draft.id
+    await draft.set({"image_url": stored["url"], "image_public_id": stored["public_id"],
+                     "box": [], "updated_at": datetime.utcnow()})
+    await _drop_photo(old)
+
+
+async def discard(draft: WardrobeDraft) -> None:
     await draft.delete()
+    if draft.status not in ("saved",):
+        await drop_files(draft)
+
+
+async def drop_files(draft: WardrobeDraft) -> None:
+    """The photo and any studio shot of a removed draft. Slow (Cloudinary), so the
+    remove routes run it after answering."""
+    await _drop_photo(draft)
+    await _drop_studio(draft)

@@ -6,6 +6,7 @@ import CheckDemo from './CheckDemo.jsx'
 import DailyDemo from './DailyDemo.jsx'
 import TripDemo from './TripDemo.jsx'
 import WhyPack from './WhyPack.jsx'
+import useStore from '../../store/index.js'
 import styles from './HowItWorks.module.css'
 
 // Set once the extension is live on the Chrome Web Store (Vercel env var)
@@ -102,6 +103,7 @@ function FeaturePanel({ feature, active, panelRef }) {
 // The middle of the landing page: what PACK is, the extension first, everything it
 // does, and why. Shopping with intention is the thread through all of it.
 export default function HowItWorks() {
+  const extensionAccess = useStore((s) => s.user?.extension_access)
   const [active, setActive] = useState(FEATURES[0].key)
   const [progress, setProgress] = useState(0)
   const [pinned, setPinned] = useState(false)
@@ -194,7 +196,8 @@ export default function HowItWorks() {
             On any shop&apos;s product page, PACK checks the piece against the clothes you already own:
             how many outfits it makes, what it repeats, and whether it fills a real gap.
           </p>
-          {CHROME_STORE_URL ? (
+          {/* In testing: the store link shows only to accounts given access */}
+          {CHROME_STORE_URL && extensionAccess ? (
             <a href={CHROME_STORE_URL} className={styles.chromeBtn} target="_blank" rel="noreferrer">
               <ChromeLogo /> Add to Chrome · Free
             </a>

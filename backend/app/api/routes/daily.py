@@ -1,6 +1,7 @@
+import logging
 import asyncio
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, Request
 from pydantic import BaseModel
 from typing import Optional, List
 from datetime import datetime, date, timedelta
@@ -12,13 +13,15 @@ from app.api.deps import get_current_user
 from app.models.user import User
 from app.models.item import WardrobeItem
 from app.models.daily import DailyLook, DailyOutfit, TweakMessage, WornHistoryEntry
+from app.services.calendar_service import events_for_day
 from app.services.weather_service import get_current_weather, get_forecast
-from app.services.claude_service import generate_daily_outfits, refine_daily_outfit
+from app.services.claude_service import generate_daily_outfits, maybe_start_carpet, refine_daily_outfit
 from app.api.errors import friendly_error
 
 limiter = Limiter(key_func=get_remote_address)
 
 router = APIRouter()
+logger = logging.getLogger(__name__)
 
 
 class AnchorItemBody(BaseModel):
@@ -34,6 +37,11 @@ class GenerateRequest(BaseModel):
     context_note: Optional[str] = None
     lat: Optional[float] = None
     lon: Optional[float] = None
+    # The member's timezone, so their calendar is read for their own day
+    tz: Optional[str] = None
+    tz_offset: Optional[int] = None  # minutes behind UTC, from the browser
+    # Styled overnight: the day's forecast is used, not the weather at midnight
+    prestyle: bool = False
     anchor_items: List[AnchorItemBody] = []
     inspiration_image_urls: List[str] = []
     # The member's local date (YYYY-MM-DD) and whether it is their today. The server
@@ -122,8 +130,31 @@ def shortfall_text(short: dict) -> str:
     return parts[0] if len(parts) == 1 else ", ".join(parts[:-1]) + " and " + parts[-1]
 
 
+async def remember_whereabouts(user: User, tz: Optional[str], tz_offset: Optional[int],
+                               lat: Optional[float] = None, lon: Optional[float] = None) -> None:
+    """Keeps the member's timezone, rough location and last visit, so tomorrow's look can be
+    styled at their own midnight. Written at most every 10 minutes unless something changed."""
+    prefs = user.daily_styling_prefs
+    changed = (tz and tz != prefs.tz) or (tz_offset is not None and tz_offset != prefs.tz_offset) or (
+        lat is not None and lon is not None and (round(lat, 2), round(lon, 2)) != (
+            round(prefs.lat or 0, 2), round(prefs.lon or 0, 2)))
+    stale = not prefs.last_seen or datetime.utcnow() - prefs.last_seen > timedelta(minutes=10)
+    if not (changed or stale):
+        return
+    if tz:
+        prefs.tz = tz[:64]
+    if tz_offset is not None:
+        prefs.tz_offset = tz_offset
+    if lat is not None and lon is not None and user.location_on:
+        prefs.lat, prefs.lon = round(lat, 2), round(lon, 2)
+    prefs.last_seen = datetime.utcnow()
+    await user.set({"daily_styling_prefs": prefs.model_dump()})
+
+
 async def _style_look(body: "GenerateRequest", current_user: User) -> DailyLook:
     """Style a day: one stylist call, saved as a new look for that date."""
+    if not body.prestyle:
+        await remember_whereabouts(current_user, body.tz, body.tz_offset, body.lat, body.lon)
     # Fetch wardrobe
     wardrobe = await WardrobeItem.find(WardrobeItem.user_id == current_user.id).to_list()
     wardrobe_list = [
@@ -148,8 +179,10 @@ async def _style_look(body: "GenerateRequest", current_user: User) -> DailyLook:
     weather = {}
     weather_summary = ""
     location = ""
+    if not current_user.location_on:  # turned off in Settings
+        body.lat = body.lon = None
     if body.lat is not None and body.lon is not None:
-        if body.is_today:
+        if body.is_today and not body.prestyle:
             current = await get_current_weather(body.lat, body.lon)
             if current.get("ok"):
                 weather = current
@@ -163,6 +196,9 @@ async def _style_look(body: "GenerateRequest", current_user: User) -> DailyLook:
                 weather = {"temp_c": day["high_c"], "feels_like_c": day["low_c"],
                            "condition": day["condition"], "rain_chance": day["rain_chance"]}
                 weather_summary = _summary(day["high_c"], day["condition"])
+
+    # Their calendar, when connected: the day's events shape the look alongside the weather
+    calendar_events = await events_for_day(current_user, look_date, body.tz or "", body.tz_offset)
 
     # Worn history (last 30 entries)
     worn_history = [
@@ -194,6 +230,7 @@ async def _style_look(body: "GenerateRequest", current_user: User) -> DailyLook:
         "vibe": body.vibe,
         "context_note": body.context_note,
         "weather": weather,
+        "calendar": calendar_events,
         "day_label": "today" if body.is_today else date.fromisoformat(look_date).strftime("%A, %d %B"),
     }
 
@@ -242,6 +279,7 @@ async def _style_look(body: "GenerateRequest", current_user: User) -> DailyLook:
         vibe=body.vibe,
         weather_summary=weather_summary,
         location=location,
+        calendar_events=calendar_events,
         generated_outfits=daily_outfits,
         status="generated",
         created_at=datetime.utcnow(),
@@ -253,6 +291,28 @@ async def _style_look(body: "GenerateRequest", current_user: User) -> DailyLook:
 # Days being styled right now, so a second request for the same day waits for the first
 # instead of paying for another stylist call: (user id, date) -> task
 _styling_now: dict = {}
+
+
+async def prestyle_day(user: User, body: "GenerateRequest") -> Optional[DailyLook]:
+    """Styles a member's day overnight, unless it already has a look or there aren't
+    enough pieces to style from. Shares the in-progress guard with Plan, so opening Plan
+    while this runs waits for it instead of paying twice."""
+    look_date = _valid_day(body.date)
+    existing = await DailyLook.find_one(DailyLook.user_id == user.id, DailyLook.date == look_date)
+    if existing:
+        return None
+    wardrobe = await WardrobeItem.find(WardrobeItem.user_id == user.id).to_list()
+    if wardrobe_shortfall(wardrobe):
+        return None
+    key = (str(user.id), look_date)
+    task = _styling_now.get(key)
+    if task is None:
+        task = asyncio.create_task(_style_look(body, user))
+        _styling_now[key] = task
+        task.add_done_callback(lambda done, k=key: _styling_now.pop(k, None) if _styling_now.get(k) is done else None)
+    look = await asyncio.shield(task)
+    logger.info("Styled %s's %s overnight", user.id, look_date)
+    return look
 
 
 @router.post("/generate")
@@ -298,6 +358,7 @@ async def generate_look(
 async def choose_outfit(
     look_id: str,
     body: ChooseRequest,
+    background_tasks: BackgroundTasks,
     current_user: User = Depends(get_current_user),
 ):
     look = await DailyLook.get(look_id)
@@ -330,6 +391,13 @@ async def choose_outfit(
         history.append(entry)
         current_user.worn_history = history[-90:]  # keep the last 90 entries
         await current_user.save()
+
+    # A chosen look can be the one that makes a new dashboard picture. Never let that
+    # check get in the way of choosing.
+    try:
+        await maybe_start_carpet(current_user, background_tasks)
+    except Exception:
+        pass
 
     return {"success": True, "data": _look_out(look), "message": ""}
 
@@ -366,8 +434,10 @@ async def get_today(date_: Optional[str] = Query(None, alias="date"), current_us
 
 
 @router.get("/days")
-async def get_days(start: Optional[str] = None, days: int = 7, current_user: User = Depends(get_current_user)):
+async def get_days(start: Optional[str] = None, days: int = 7, tz: Optional[str] = None,
+                   tz_offset: Optional[int] = None, current_user: User = Depends(get_current_user)):
     """The latest look for each day from `start` (up to six weeks), for the Plan calendar."""
+    await remember_whereabouts(current_user, tz, tz_offset)
     first = date.fromisoformat(_valid_day(start, past_days=62, future_days=31))
     dates = [(first + timedelta(days=i)).isoformat() for i in range(max(1, min(days, 42)))]
     looks = await DailyLook.find(

@@ -11,7 +11,7 @@
   font-weight: 500;
   letter-spacing: var(--tracking-wide);
   text-transform: uppercase;
-  color: var(--color-text-tertiary);
+  color: var(--color-text-secondary);
 }
 
 /* Scrolls sideways when the trip is long */
@@ -41,12 +41,23 @@
 .typical {
   background: transparent;
   border-style: dashed;
+  border-color: var(--color-text-secondary);
+}
+
+.estimate {
+  margin-top: var(--space-1);
+  font-family: var(--font-body);
+  font-size: 10px;
+  font-weight: 500;
+  letter-spacing: var(--tracking-wide);
+  text-transform: uppercase;
+  color: var(--color-text-primary);
 }
 
 .date {
   font-family: var(--font-body);
   font-size: 11px;
-  color: var(--color-text-tertiary);
+  color: var(--color-text-secondary);
 }
 
 .temps {
@@ -58,7 +69,7 @@
 
 .low {
   font-size: 16px;
-  color: var(--color-text-tertiary);
+  color: var(--color-text-secondary);
 }
 
 .condition {
@@ -70,7 +81,7 @@
 .rain {
   font-family: var(--font-body);
   font-size: 11px;
-  color: var(--color-text-tertiary);
+  color: var(--color-text-secondary);
 }
 
 .note,
@@ -79,5 +90,5 @@
   font-family: var(--font-body);
   font-size: var(--text-xs);
   line-height: 1.5;
-  color: var(--color-text-tertiary);
+  color: var(--color-text-secondary);
 }

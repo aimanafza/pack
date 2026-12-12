@@ -74,9 +74,9 @@ async def _city(client: httpx.AsyncClient, lat: float, lon: float) -> str:
         return ""
 
 
-async def _open_meteo(lat: float, lon: float) -> dict:
+async def _open_meteo(lat: float, lon: float, forecast_days: int = 7) -> dict:
     params = {
-        "latitude": lat, "longitude": lon, "timezone": "auto", "forecast_days": 7,
+        "latitude": lat, "longitude": lon, "timezone": "auto", "forecast_days": forecast_days,
         "current": "temperature_2m,apparent_temperature,weather_code,precipitation_probability",
         "daily": "temperature_2m_max,temperature_2m_min,weather_code,precipitation_probability_max",
     }
@@ -112,12 +112,20 @@ async def get_current_weather(lat: float, lon: float) -> dict:
                 "icon": "01d", "city": "", "ok": False}
 
 
-async def get_forecast(lat: float, lon: float) -> dict:
-    """Seven days ahead, one entry per local date:
-    {"city": str, "days": [{"date", "high_c", "low_c", "condition", "rain_chance"}]}.
-    Returns no days when the forecast can't be fetched, so nothing made up is shown."""
+# How far ahead the Plan calendar can ask for weather
+WEATHER_AHEAD_DAYS = 180
+
+
+async def get_forecast(lat: float, lon: float, until: Optional[date] = None) -> dict:
+    """One entry per local date from today:
+    {"city": str, "days": [{"date", "high_c", "low_c", "condition", "rain_chance", "source"}]}.
+    The forecast covers the next 16 days ("forecast"); with `until`, later days get the
+    same date last year ("typical"). Days that can't be fetched are left out, so
+    nothing made up is shown."""
+    city, days = "", []
     try:
-        data = await _open_meteo(lat, lon)
+        data = await _open_meteo(lat, lon, FORECAST_DAYS)
+        city = data.get("city", "")
         daily = data["daily"]
         days = [{
             "date": daily["time"][i],
@@ -125,10 +133,22 @@ async def get_forecast(lat: float, lon: float) -> dict:
             "low_c": round(daily["temperature_2m_min"][i]),
             "condition": _condition(daily["weather_code"][i]),
             "rain_chance": round(daily["precipitation_probability_max"][i] or 0),
-        } for i in range(len(daily["time"]))]
-        return {"city": data.get("city", ""), "days": days}
+            "source": "forecast",
+        } for i in range(len(daily["time"])) if daily["temperature_2m_max"][i] is not None]
     except Exception:
-        return {"city": "", "days": []}
+        pass
+
+    if until:
+        until = min(until, date.today() + timedelta(days=WEATHER_AHEAD_DAYS))
+        # Every day up to `until` the forecast didn't fill (past its 16 days, or a day it
+        # left empty) gets the typical weather for that date
+        have = {d["date"] for d in days}
+        missing = [d for d in _days(date.today(), until) if d.isoformat() not in have]
+        async with httpx.AsyncClient() as client:
+            typical = await _typical_days(client, lat, lon, missing)
+        days += [d for d in typical.values() if d.get("high_c") is not None]
+        days.sort(key=lambda d: d["date"])
+    return {"city": city, "days": days}
 
 
 async def city_for(lat: float, lon: float) -> str:
@@ -213,34 +233,41 @@ async def trip_forecast(lat: float, lon: float, start: date, end: date) -> list:
                 pass
 
         far = [d for d in trip_days if d > last_forecast_day]
-        if far:
-            try:
-                year_back = [_a_year_before(d) for d in far]
-                r = await client.get(ARCHIVE, params={
-                    "latitude": lat, "longitude": lon, "timezone": "auto",
-                    "start_date": year_back[0].isoformat(), "end_date": year_back[-1].isoformat(),
-                    "daily": "temperature_2m_max,temperature_2m_min,weather_code,precipitation_sum",
-                }, timeout=8.0)
-                daily = r.json()["daily"]
-                past = {daily["time"][i]: i for i in range(len(daily["time"]))}
-                for d, back in zip(far, year_back):
-                    i = past.get(back.isoformat())
-                    if i is None:
-                        continue
-                    rain_mm = daily["precipitation_sum"][i] or 0
-                    by_date[d.isoformat()] = {
-                        "date": d.isoformat(),
-                        "high_c": _round(daily["temperature_2m_max"][i]),
-                        "low_c": _round(daily["temperature_2m_min"][i]),
-                        "condition": _condition(daily["weather_code"][i]),
-                        # A rough stand-in: a wet day last year means rain is likely
-                        "rain_chance": 70 if rain_mm >= 1 else 15,
-                        "source": "typical",
-                    }
-            except Exception:
-                pass
+        by_date.update(await _typical_days(client, lat, lon, far))
 
     return [by_date[d.isoformat()] for d in trip_days if d.isoformat() in by_date]
+
+
+async def _typical_days(client: httpx.AsyncClient, lat: float, lon: float, far: list) -> dict:
+    """The same dates last year, marked "typical", keyed by ISO date. Empty on failure."""
+    by_date: dict = {}
+    if far:
+        try:
+            year_back = [_a_year_before(d) for d in far]
+            r = await client.get(ARCHIVE, params={
+                "latitude": lat, "longitude": lon, "timezone": "auto",
+                "start_date": year_back[0].isoformat(), "end_date": year_back[-1].isoformat(),
+                "daily": "temperature_2m_max,temperature_2m_min,weather_code,precipitation_sum",
+            }, timeout=8.0)
+            daily = r.json()["daily"]
+            past = {daily["time"][i]: i for i in range(len(daily["time"]))}
+            for d, back in zip(far, year_back):
+                i = past.get(back.isoformat())
+                if i is None:
+                    continue
+                rain_mm = daily["precipitation_sum"][i] or 0
+                by_date[d.isoformat()] = {
+                    "date": d.isoformat(),
+                    "high_c": _round(daily["temperature_2m_max"][i]),
+                    "low_c": _round(daily["temperature_2m_min"][i]),
+                    "condition": _condition(daily["weather_code"][i]),
+                    # A rough stand-in: a wet day last year means rain is likely
+                    "rain_chance": 70 if rain_mm >= 1 else 15,
+                    "source": "typical",
+                }
+        except Exception:
+            pass
+    return by_date
 
 
 def _a_year_before(d: date) -> date:

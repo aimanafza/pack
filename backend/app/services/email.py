@@ -105,3 +105,23 @@ def send_invite_email(applicant_email: str, token: str, expires_in_days: int) ->
         "If you didn't request this, ignore this email.\n"
     )
     _send(applicant_email, "You're invited to Pack", html, text, settings.EMAIL_FROM_USER)
+
+
+def send_deletion_request(name: str, email: str, user_id: str, reason: str) -> None:
+    """Tell the team someone asked, from Settings, for their account to be deleted."""
+    from html import escape
+    reason_html = escape(reason) if reason else "No reason given."
+    html = f"""
+    <div style="font-family: Georgia, serif; max-width: 560px; margin: 0 auto; padding: 40px 32px; color: #1A1A18;">
+      <p style="font-size: 11px; text-transform: uppercase; letter-spacing: 0.12em; color: #9c9890; margin-bottom: 32px;">Account deletion request</p>
+      <h2 style="font-size: 24px; font-weight: 400; margin: 0 0 16px;">{escape(name)}</h2>
+      <p style="font-size: 16px; margin: 0 0 8px;">{escape(email)}</p>
+      <p style="font-family: sans-serif; font-size: 12px; color: #9c9890; margin: 0 0 32px;">User id {escape(user_id)}</p>
+      <p style="font-size: 16px; line-height: 1.6; margin: 0;">{reason_html}</p>
+    </div>
+    """
+    text = (
+        f"Account deletion request\n\n{name}\n{email}\nUser id {user_id}\n\n"
+        f"{reason or 'No reason given.'}\n"
+    )
+    _send(settings.ACCOUNT_REQUESTS_EMAIL, f"Delete account: {email}", html, text, settings.EMAIL_FROM_INTERNAL)

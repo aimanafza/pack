@@ -350,7 +350,7 @@
   align-items: center;
   justify-content: center;
   overflow: hidden;
-  border: 0.5px dashed var(--color-border-medium);
+  border: 1.5px dashed var(--color-border-medium);
   border-radius: var(--radius-lg);
   background: var(--color-bg-secondary);
   cursor: pointer;

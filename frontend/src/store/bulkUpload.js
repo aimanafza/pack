@@ -2,6 +2,7 @@ import { create } from 'zustand'
 import api from '../utils/api.js'
 import { resizeImage } from '../utils/resizeImage.js'
 import { missingField } from '../utils/itemFields.js'
+import { normalizeImages } from '../utils/images.js'
 
 // Bulk upload lives here, not in the review page, so photos keep uploading and the
 // review keeps its progress while the user moves around the app. The server holds the
@@ -24,7 +25,21 @@ const fromDraft = (d) => ({
   fields: d.fields,
   error: d.error,
   image_url: d.image_url,
+  split_from: d.split_from || '',
+  photo_advice: d.photo_advice || '',
+  box: d.box || [],
+  studio_url: d.studio_url || '',
+  use_studio: !!d.use_studio,
+  studio_left: d.studio_left ?? 3,
 })
+
+// The photo a card shows: a piece cut from an outfit photo shows its own part of it
+// (from the server), anything else the local copy while it's still around
+export const photoOf = (item) => (
+  item.use_studio && item.studio_url ? item.studio_url
+    : item.split_from || item.cropped ? item.image_url
+    : item.previewUrl || item.image_url
+)
 
 const plural = (n, word) => `${n} ${n === 1 ? word : `${word}s`}`
 
@@ -154,7 +169,8 @@ const useBulkUpload = create((set, get) => ({
   },
 
   startUploads: async (fileList) => {
-    const files = [...(fileList || [])].filter((f) => f.type.startsWith('image/'))
+    // iPhone photos (HEIC) become JPEGs first, so they preview and upload like any other
+    const files = await normalizeImages(fileList)
     if (files.length === 0) return
     set({ notice: '' })
 
@@ -165,6 +181,13 @@ const useBulkUpload = create((set, get) => ({
       // Review has no item limit (that applies when pieces are added); only the batch
       // size and this month's autofill reads cap how many photos go in
       allowed = Math.min(files.length, usage.batch_max)
+      // Review still takes them all; adding is what the wardrobe size limits, so say it now
+      const room = usage.wardrobe ? Math.max(0, usage.wardrobe.max - usage.wardrobe.count) : Infinity
+      const roomNote = room === 0
+        ? `Your wardrobe is full at ${usage.wardrobe.max} pieces. Remove one you don't wear before adding these.`
+        : room < allowed
+          ? `Your wardrobe has room for ${room} more ${room === 1 ? 'piece' : 'pieces'}, so add the ones you wear most.`
+          : ''
       if (allowed === 0) {
         set({ notice: `PACK has filled in ${usage.photo_reads.limit} photos for you this month. It can fill in more from ${usage.resets_label}.` })
         return
@@ -175,6 +198,8 @@ const useBulkUpload = create((set, get) => ({
             ? `PACK can fill in ${plural(allowed, 'more photo')} this month, so we kept the first ${allowed}.`
             : `One upload can hold up to ${usage.photos_per_batch} photos, so we kept the first ${allowed}.`,
         })
+      } else if (roomNote) {
+        set({ notice: roomNote })
       }
     } catch {
       // Usage couldn't load: the server still enforces the limits photo by photo
@@ -212,25 +237,52 @@ const useBulkUpload = create((set, get) => ({
     get().uploadOne(item)
   },
 
+  // Gone from the screen straight away; back with a note if the server says no
   removeItem: async (key) => {
     const item = get().items.find((i) => i.key === key)
     if (!item) return
+    set((s) => ({ items: s.items.filter((i) => i.key !== key) }))
     if (item.draftId) {
       try {
         await api.delete(`/api/v1/drafts/${item.draftId}`)
       } catch (err) {
-        set({ notice: err.response?.data?.detail || "That photo wasn't removed. Try again." })
+        set((s) => ({
+          items: [...s.items, item],
+          notice: err.response?.data?.detail || "That photo wasn't removed. Try again.",
+        }))
         return
       }
     }
     if (item.previewUrl) URL.revokeObjectURL(item.previewUrl)
-    set((s) => ({ items: s.items.filter((i) => i.key !== key) }))
+  },
+
+  // Several at once, chosen with Select on the review screen
+  removeItems: async (keys) => {
+    const chosen = get().items.filter((i) => keys.includes(i.key) && !['saving', 'uploading'].includes(i.status))
+    if (!chosen.length) return
+    const gone = new Set(chosen.map((i) => i.key))
+    set((s) => ({ items: s.items.filter((i) => !gone.has(i.key)), notice: '' }))
+    const draftIds = chosen.map((i) => i.draftId).filter(Boolean)
+    if (draftIds.length) {
+      try {
+        await api.post('/api/v1/drafts/discard', { draft_ids: draftIds })
+      } catch (err) {
+        set((s) => ({
+          items: [...s.items, ...chosen],
+          notice: err.response?.data?.detail || "Those photos weren't removed. Try again.",
+        }))
+        return
+      }
+    }
+    chosen.forEach((i) => i.previewUrl && URL.revokeObjectURL(i.previewUrl))
   },
 
   // Add every complete, read piece to the wardrobe. The server saves them a few at a
   // time with the background removed; polling shows each one landing.
-  addToWardrobe: async () => {
-    const ready = get().items.filter((i) => EDITABLE.includes(i.status) && !missingField(i.fields))
+  // Every finished piece, or only the ones chosen with Select
+  addToWardrobe: async (keys = null) => {
+    const ready = get().items.filter((i) => EDITABLE.includes(i.status) && !missingField(i.fields)
+      && (!keys || keys.includes(i.key)))
     if (ready.length === 0) return
     set({ notice: '' })
     try {
@@ -251,6 +303,34 @@ const useBulkUpload = create((set, get) => ({
     const item = get().items.find((i) => i.key === key)
     const { data } = await api.patch(`/api/v1/drafts/${item.draftId}`, fields)
     get().updateItem(key, { fields: data.data.fields })
+  },
+
+  // Studio shot of a piece in review, made before it's added; up to 3 regenerations
+  makeStudioShot: async (key) => {
+    const item = get().items.find((i) => i.key === key)
+    const { data } = await api.post(`/api/v1/drafts/${item.draftId}/studio`)
+    get().updateItem(key, fromDraft(data.data))
+  },
+
+  // Which photo the piece keeps: the studio shot or their own
+  chooseStudio: async (key, use) => {
+    const item = get().items.find((i) => i.key === key)
+    get().updateItem(key, { use_studio: use })
+    try {
+      await api.patch(`/api/v1/drafts/${item.draftId}/studio`, { use })
+    } catch (err) {
+      get().updateItem(key, { use_studio: !use })
+      throw err
+    }
+  },
+
+  // The member cropped the photo: the crop replaces it, details stay
+  cropPhoto: async (key, file) => {
+    const item = get().items.find((i) => i.key === key)
+    const fd = new FormData()
+    fd.append('image', file)
+    const { data } = await api.post(`/api/v1/drafts/${item.draftId}/photo`, fd)
+    get().updateItem(key, { ...fromDraft(data.data), cropped: true })
   },
 
   // On logout: the next person mustn't see these

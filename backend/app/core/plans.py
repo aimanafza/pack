@@ -7,8 +7,16 @@ PLAN_LIMITS = {
         # Photos Claude reads to autofill, including ones never saved; twice the item limit
         "photo_reads_per_month": 200,
         "photos_per_batch": 30,
+        # Each studio shot is one paid image generation
+        "studio_shots_per_month": 40,
+        # Pieces in the wardrobe at once; more comes with a paid plan
+        "wardrobe_max": 20,
     },
 }
+
+# While PACK is in testing, every member can keep up to this many pieces (over the free
+# plan's 20). Set to None at launch, when the free plan's own limit applies.
+TESTING_WARDROBE_MAX = 25
 
 
 def limits_for(user) -> dict:

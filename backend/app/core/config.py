@@ -36,6 +36,14 @@ class Settings(BaseSettings):
     WAITLIST_ADMIN_EMAIL: str = "aimanafzal47@gmail.com"
     EMAIL_FROM_USER: str = "hey@textpack.co"
     EMAIL_FROM_INTERNAL: str = "no-reply@textpack.co"
+    # Where account requests from Settings (like deleting an account) are sent
+    ACCOUNT_REQUESTS_EMAIL: str = "hey@textpack.co"
+    # Calendar connections (OAuth apps). A provider whose keys are empty isn't offered;
+    # a calendar link (Apple, iCloud, any .ics) needs no keys.
+    GOOGLE_CALENDAR_CLIENT_ID: str = ""
+    GOOGLE_CALENDAR_CLIENT_SECRET: str = ""
+    MICROSOFT_CALENDAR_CLIENT_ID: str = ""
+    MICROSOFT_CALENDAR_CLIENT_SECRET: str = ""
 
     class Config:
         env_file = ".env"

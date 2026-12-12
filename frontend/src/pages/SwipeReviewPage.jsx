@@ -71,20 +71,6 @@ const STATIC_PACKING_LIST = {
   versatility_note: "Your dark jeans work across 3 outfits, so you're packing 5 items that create 3 complete looks.",
 }
 
-const GENERATION_MESSAGES = [
-  'Reviewing your wardrobe.',
-  'Reading the destination.',
-  'Balancing the weight.',
-  'Building your looks.',
-  'Almost ready.',
-]
-
-const IMAGE_GENERATION_MESSAGES = [
-  'Styling your looks.',
-  'Putting the outfits together.',
-  'Almost ready.',
-]
-
 const RESTYLE_LOADING_MESSAGES = [
   'Revisiting your wardrobe...',
   'Finding the perfect combination...',
@@ -125,11 +111,15 @@ export default function SwipeReviewPage() {
   const [keptItems, setKeptItems] = useState([])
   const [generationPhase, setGenerationPhase] = useState('loading-trip')  // 'loading-trip' | 'generating' | 'error' | null
   const [generationError, setGenerationError] = useState(null)
+  const [showMore, setShowMore] = useState(false)
+  // Each look opens with its reasoning folded away
+  useEffect(() => setShowMore(false), [currentIndex])
 
   // Swipe gesture refs — updated imperatively to avoid re-render on each pixel
   const swipeRef = useRef({ startX: 0, startY: 0, locked: null })
   const tintRef = useRef(null)
   const frameRef = useRef(null)
+  const droppedRef = useRef({})  // look index -> wardrobe ids the traveller left out
 
   function triggerImageGeneration(outfits) {
     const needsImages = outfits.some((o) => !o.generated_image_url)
@@ -290,8 +280,17 @@ export default function SwipeReviewPage() {
     setKeptItems(kept)
     setRestylePhase('loading')
 
+    // Pieces left out stay out, across every restyle of this day
+    const dropped = droppedRef.current[currentIndex] || new Set()
+    outfit.items.forEach((item) => {
+      if (item.wardrobe_item_id && !keptIds.includes(item.wardrobe_item_id)) dropped.add(item.wardrobe_item_id)
+    })
+    keptIds.forEach((kid) => dropped.delete(kid))
+    droppedRef.current[currentIndex] = dropped
+
     restyleOutfit(id, {
       kept_item_ids: keptIds,
+      dropped_item_ids: [...dropped],
       rejected_outfit_id: outfit.outfit_id || outfit.name,
     })
       .then((newOutfit) => {
@@ -359,6 +358,7 @@ export default function SwipeReviewPage() {
   const budget = packingList.weight_budget ?? 0
   const uniqueItemCount = packingList.unique_item_count ?? 0
   const weightNote = outfit.weight_note || ''
+  const hasMore = !!(rationale && Object.values(rationale).some(Boolean)) || !!weightNote || gaps.length > 0
 
   return (
     <div className={styles.page}>
@@ -437,39 +437,16 @@ export default function SwipeReviewPage() {
                 <div className={styles.divider} />
 
                 <div className={styles.stylistSection}>
+                  {outfit.travel_outfit && (
+                    <div className={styles.stylistBlock}>
+                      <p className={styles.stylistLabel}>THE TRAVEL LOOK</p>
+                      <p className={styles.travelNote}>You wear this on the journey, so none of it goes in the bag.</p>
+                    </div>
+                  )}
                   {outfit.styling_notes && (
                     <div className={styles.stylistBlock}>
                       <p className={styles.stylistLabel}>STYLIST'S NOTES</p>
                       <p className={styles.stylistNote}>{outfit.styling_notes}</p>
-                    </div>
-                  )}
-
-                  {rationale && (
-                    <div className={styles.rationaleBlock}>
-                      {rationale.silhouette && (
-                        <div className={styles.rationaleRow}>
-                          <span className={styles.rationaleKey}>Silhouette</span>
-                          <span className={styles.rationaleVal}>{rationale.silhouette}</span>
-                        </div>
-                      )}
-                      {rationale.color_story && (
-                        <div className={styles.rationaleRow}>
-                          <span className={styles.rationaleKey}>Color story</span>
-                          <span className={styles.rationaleVal}>{rationale.color_story}</span>
-                        </div>
-                      )}
-                      {rationale.occasion_fit && (
-                        <div className={styles.rationaleRow}>
-                          <span className={styles.rationaleKey}>Occasion</span>
-                          <span className={styles.rationaleVal}>{rationale.occasion_fit}</span>
-                        </div>
-                      )}
-                      {rationale.the_detail && (
-                        <div className={styles.rationaleRow}>
-                          <span className={styles.rationaleKey}>The detail</span>
-                          <span className={styles.rationaleVal}>{rationale.the_detail}</span>
-                        </div>
-                      )}
                     </div>
                   )}
 
@@ -492,16 +469,46 @@ export default function SwipeReviewPage() {
                           <span className={styles.weightItemCount}> · {uniqueItemCount} items packed</span>
                         )}
                       </p>
-                      {weightNote && <p className={styles.weightNote}>"{weightNote}"</p>}
                     </div>
                   )}
 
-                  {gaps.length > 0 && (
-                    <div className={styles.gapsBlock}>
-                      <p className={styles.gapsLabel}>STYLE GAPS</p>
-                      {gaps.map((gap, i) => (
-                        <p key={i} className={styles.gapItem}>{gap}</p>
-                      ))}
+                  {/* The reasoning stays one tap away so the look leads */}
+                  {hasMore && (
+                    <button
+                      type="button"
+                      className={styles.moreToggle}
+                      aria-expanded={showMore}
+                      onClick={() => setShowMore((v) => !v)}
+                    >
+                      {showMore ? 'Less' : 'Why it works'}
+                    </button>
+                  )}
+                  {hasMore && showMore && (
+                    <div className={styles.moreBlock}>
+                      {rationale && (
+                        <div className={styles.rationaleBlock}>
+                          {[
+                            ['Silhouette', rationale.silhouette],
+                            ['Color story', rationale.color_story],
+                            ['Occasion', rationale.occasion_fit],
+                            ['The detail', rationale.the_detail],
+                          ].filter(([, v]) => v).map(([k, v]) => (
+                            <div key={k} className={styles.rationaleRow}>
+                              <span className={styles.rationaleKey}>{k}</span>
+                              <span className={styles.rationaleVal}>{v}</span>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                      {weightNote && <p className={styles.weightNote}>{weightNote}</p>}
+                      {gaps.length > 0 && (
+                        <div className={styles.gapsBlock}>
+                          <p className={styles.gapsLabel}>STYLE GAPS</p>
+                          {gaps.map((gap, i) => (
+                            <p key={i} className={styles.gapItem}>{gap}</p>
+                          ))}
+                        </div>
+                      )}
                     </div>
                   )}
                 </div>
@@ -556,22 +563,55 @@ export default function SwipeReviewPage() {
 }
 
 // ── Generation loading / error view ────────────────────────────────────────
-function GenerationView({ trip, phase, error, onRetry }) {
-  const [msgIdx, setMsgIdx] = useState(0)
+// Where each server step starts, so the bar eases toward the next one while a long step
+// (writing the looks, picturing them) is still running, and never runs past it
+const STEP_CEILINGS = { '': 9, wardrobe: 9, weather: 17, styling: 54, checking: 64 }
 
-  const isImagePhase = phase === 'generating-images'
-  const messages = isImagePhase ? IMAGE_GENERATION_MESSAGES : GENERATION_MESSAGES
-  const cycling = phase === 'generating' || isImagePhase
+function useGenerationProgress(tripId, active) {
+  const [server, setServer] = useState(null)
+  const [shown, setShown] = useState(2)
+  const startedAt = useRef(Date.now())
 
   useEffect(() => {
-    if (!cycling) return
-    setMsgIdx(0)
-    const t = setInterval(
-      () => setMsgIdx((i) => (i + 1) % messages.length),
-      2800
-    )
-    return () => clearInterval(t)
-  }, [phase]) // eslint-disable-line
+    if (!active || !tripId) return
+    let stop = false
+    async function check() {
+      try {
+        const { data } = await api.get(`/api/v1/trips/${tripId}/progress`)
+        const p = data.data
+        // A record left from an earlier run doesn't count
+        if (!stop && p.updated_at && Date.parse(p.updated_at) >= startedAt.current - 5000) setServer(p)
+      } catch { /* the bar keeps easing */ }
+    }
+    check()
+    const timer = setInterval(check, 1500)
+    return () => { stop = true; clearInterval(timer) }
+  }, [tripId, active])
+
+  useEffect(() => {
+    if (!active) return
+    const timer = setInterval(() => {
+      setShown((now) => {
+        const real = server?.percent || 0
+        let ceiling = STEP_CEILINGS[server?.step || ''] ?? 99
+        if (server?.step === 'picturing' && server.total) {
+          ceiling = 65 + Math.round(35 * (server.done + 1) / server.total) - 1
+        }
+        const base = Math.max(now, real)
+        return Math.min(ceiling, base + Math.max(0, ceiling - base) * 0.025)
+      })
+    }, 400)
+    return () => clearInterval(timer)
+  }, [active, server])
+
+  return { percent: Math.max(shown, server?.percent || 0), label: server?.label || '' }
+}
+
+function GenerationView({ trip, phase, error, onRetry }) {
+  const isImagePhase = phase === 'generating-images'
+  const working = phase === 'generating' || isImagePhase
+  const { percent, label } = useGenerationProgress(trip?.id || trip?._id, working)
+  const shownPercent = Math.round(percent)
 
   return (
     <div className={styles.generationPage}>
@@ -599,28 +639,34 @@ function GenerationView({ trip, phase, error, onRetry }) {
               {isImagePhase ? 'YOUR LOOKS' : 'YOUR STYLIST'}
             </p>
 
-            {phase === 'loading-trip' ? (
-              <h1 className={styles.generationHeadline}>
-                Is getting ready.
-              </h1>
-            ) : (
-              <AnimatePresence mode="wait">
-                <motion.h1
-                  key={msgIdx}
-                  className={styles.generationHeadline}
-                  initial={{ opacity: 0, y: 12 }}
-                  animate={{ opacity: 1, y: 0, transition: { duration: 0.4, ease: 'easeOut' } }}
-                  exit={{ opacity: 0, y: -8, transition: { duration: 0.25, ease: 'easeIn' } }}
-                >
-                  {messages[msgIdx]}
-                </motion.h1>
-              </AnimatePresence>
-            )}
+            <AnimatePresence mode="wait">
+              <motion.h1
+                key={phase === 'loading-trip' ? 'opening' : label || 'start'}
+                className={styles.generationHeadline}
+                initial={{ opacity: 0, y: 12 }}
+                animate={{ opacity: 1, y: 0, transition: { duration: 0.4, ease: 'easeOut' } }}
+                exit={{ opacity: 0, y: -8, transition: { duration: 0.25, ease: 'easeIn' } }}
+              >
+                {phase === 'loading-trip' ? 'Opening your trip.' : `${label || 'Getting started'}.`}
+              </motion.h1>
+            </AnimatePresence>
 
-            {/* Thin animated progress bar */}
-            <div className={styles.generationBarTrack}>
-              <div className={styles.generationBarFill} />
-            </div>
+            {/* Real progress: each step on the server moves it on */}
+            {working && (
+              <div className={styles.generationProgress}>
+                <div
+                  className={styles.generationBarTrack}
+                  role="progressbar"
+                  aria-label="Building your trip"
+                  aria-valuemin={0}
+                  aria-valuemax={100}
+                  aria-valuenow={shownPercent}
+                >
+                  <div className={styles.generationBarFill} style={{ width: `${percent}%` }} />
+                </div>
+                <p className={styles.generationPercent}>{shownPercent}%</p>
+              </div>
+            )}
 
             {trip && (
               <p className={styles.generationMeta}>
@@ -736,6 +782,9 @@ function CompletionState({ bagCount, packingList, tripId, navigate }) {
           <p className={styles.completionItems}>
             {packingList.unique_item_count} items · {formatWeight(packingList.packing_weight_total * 1000, unit)} packed
           </p>
+        )}
+        {packingList.space_note && (
+          <p className={styles.completionItems}>{packingList.space_note}</p>
         )}
         <div className={styles.completionActions}>
           <button

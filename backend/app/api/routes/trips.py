@@ -5,16 +5,17 @@ from slowapi import Limiter
 from slowapi.util import get_remote_address
 
 logger = logging.getLogger(__name__)
-from pydantic import BaseModel
-from datetime import date, datetime
+from pydantic import BaseModel, Field
+from datetime import date, datetime, timedelta
 from typing import List, Optional
 from app.models.user import User
 from app.models.item import WardrobeItem
-from app.models.trip import Trip, ReservedItem, BagEntry, PackingItem, DesignRationale, Outfit, AnchorItem, ItineraryDay, PackingRule
+from app.models.trip import Trip, ReservedItem, BagEntry, PackingItem, DesignRationale, Outfit, AnchorItem, ItineraryDay, PackingRule, VibeAnalysis
 from app.services.trip_service import SUPPORTED_IMAGES, check_destination, read_itinerary, read_spoken_trip, refresh_trip_weather, weather_for
 from app.services.transcription_service import transcribe_voice_note
 from app.api.deps import get_current_user
 from app.api.errors import friendly_error
+from app.services import trip_progress
 from app.services.claude_service import (
     generate_restyle_outfit,
     generate_single_outfit_image,
@@ -93,10 +94,39 @@ class TripUpdateBody(BaseModel):
     itinerary_summary: Optional[str] = None
     itinerary_days: Optional[List[ItineraryDayBody]] = None
     packing_rules: Optional[List[PackingRuleBody]] = None
+    vibe_analysis: Optional["VibeEditBody"] = None
+
+
+class VibeEditBody(BaseModel):
+    """The traveller's corrections to what PACK read from their inspiration."""
+    summary: str = Field("", max_length=800)
+    style_keywords: List[str] = Field(default_factory=list, max_length=20)
+    color_palette: List[str] = Field(default_factory=list, max_length=20)
+    formality_level: str = Field("", max_length=60)
+    avoid: List[str] = Field(default_factory=list, max_length=20)
+
+
+TripUpdateBody.model_rebuild()
 
 
 class DestinationBody(BaseModel):
     destination: str
+
+
+# A trip can start today (allowing a day for time zones) and up to a year ahead
+TRIP_START_AHEAD_DAYS = 365
+
+
+def check_trip_dates(start: date, end: date, start_changed: bool = True) -> None:
+    """Refuses dates in the past, more than a year ahead, or a return before departure.
+    An existing trip keeps its own start date even once it has begun."""
+    today = date.today()
+    if start_changed and start < today - timedelta(days=1):
+        raise HTTPException(status_code=400, detail="Pick a departure date from today onwards.")
+    if start_changed and start > today + timedelta(days=TRIP_START_AHEAD_DAYS):
+        raise HTTPException(status_code=400, detail="Trips can be planned up to a year ahead. Pick an earlier departure.")
+    if end < start:
+        raise HTTPException(status_code=400, detail="The return date is before the departure date. Pick the same day or later.")
 
 
 class WeatherPreviewBody(BaseModel):
@@ -121,8 +151,7 @@ async def check_trip_destination(request: Request, body: DestinationBody, curren
 @limiter.limit("30/minute")
 async def trip_weather_preview(request: Request, body: WeatherPreviewBody, current_user: User = Depends(get_current_user)):
     """The weather for each day of a trip that isn't saved yet, for the new-trip form."""
-    if body.end_date < body.start_date:
-        raise HTTPException(status_code=400, detail="The return date is before the departure date.")
+    check_trip_dates(body.start_date, body.end_date)
     result = await weather_for(body.destination, body.start_date, body.end_date)
     return {"success": True, "data": result, "message": ""}
 
@@ -219,6 +248,8 @@ class RejectOutfitBody(BaseModel):
 class RestyleBody(BaseModel):
     kept_item_ids: List[str]
     rejected_outfit_id: str
+    # Pieces the traveller took out of this look: never offered back in the restyle
+    dropped_item_ids: List[str] = Field(default_factory=list, max_length=60)
 
 
 class UnapproveOutfitsBody(BaseModel):
@@ -233,6 +264,7 @@ async def get_trips(current_user: User = Depends(get_current_user)):
 
 @router.post("/")
 async def create_trip(body: TripBody, current_user: User = Depends(get_current_user)):
+    check_trip_dates(body.start_date, body.end_date)
     duration = (body.end_date - body.start_date).days
     bags = [
         BagEntry(**{**b.model_dump(), "weight_limit_grams": 0, "available_grams": 0}) if b.no_limit
@@ -280,9 +312,23 @@ async def update_trip(trip_id: str, body: TripUpdateBody, current_user: User = D
     if not trip or trip.user_id != current_user.id:
         raise HTTPException(status_code=404, detail="Trip not found")
     updates = body.model_dump(exclude_none=True)
+    # Their own words for the vibe replace PACK's reading; keep the original analysis behind it
+    vibe = updates.pop("vibe_analysis", None)
+    if vibe is not None:
+        clean = lambda xs: [x.strip()[:60] for x in xs if x and x.strip()]
+        trip.vibe_analysis = VibeAnalysis(
+            summary=vibe["summary"].strip(),
+            style_keywords=clean(vibe["style_keywords"]),
+            color_palette=clean(vibe["color_palette"]),
+            formality_level=vibe["formality_level"].strip(),
+            avoid=clean(vibe["avoid"]),
+            raw_analysis=trip.vibe_analysis.raw_analysis if trip.vibe_analysis else "",
+        )
+        await trip.save()
     # Recalculate duration_days if either date changed
     start = updates.get('start_date', trip.start_date)
     end = updates.get('end_date', trip.end_date)
+    check_trip_dates(start, end, start_changed='start_date' in updates and start != trip.start_date)
     updates['duration_days'] = (end - start).days
     place_or_dates_changed = any(
         k in updates and updates[k] != getattr(trip, k) for k in ("destination", "start_date", "end_date")
@@ -354,6 +400,14 @@ async def restyle_outfit(
     wardrobe = await WardrobeItem.find(WardrobeItem.user_id == current_user.id).to_list()
     wardrobe_by_id = {str(item.id): item for item in wardrobe}
     preferences = current_user.preferences.model_dump()
+    dropped = set(body.dropped_item_ids) - set(body.kept_item_ids)
+    # Restyling the travel look keeps it the travel look
+    was_travel = any(
+        o.travel_outfit and body.rejected_outfit_id in (o.outfit_id, o.name)
+        for o in (trip.packing_list.outfits if trip.packing_list else [])
+    )
+    # The stylist only sees what's still on offer
+    choosable = [item for item in wardrobe if str(item.id) not in dropped]
 
     # Collect anchor item IDs from approved outfits (for Claude context)
     approved_names = set(trip.approved_outfits or [])
@@ -368,10 +422,11 @@ async def restyle_outfit(
     try:
         raw = await generate_restyle_outfit(
             trip=trip,
-            wardrobe=wardrobe,
+            wardrobe=choosable,
             kept_item_ids=body.kept_item_ids,
             preferences=preferences,
             approved_item_ids=approved_item_ids,
+            travel_look=was_travel,
         )
     except Exception as e:
         raise friendly_error("Restyle", "That restyle didn't come through. Try again in a minute.") from e
@@ -397,7 +452,11 @@ async def restyle_outfit(
             estimated_weight_kg=weight_kg,
         )
 
-    packing_items = [x for x in (make_item(i) for i in raw.get("items", [])) if x]
+    # A dropped piece that comes back anyway is taken out again
+    packing_items = [
+        x for x in (make_item(i) for i in raw.get("items", []))
+        if x and x.wardrobe_item_id not in dropped
+    ]
 
     rationale_data = raw.get("design_rationale")
     design_rationale = None
@@ -424,6 +483,7 @@ async def restyle_outfit(
         styling_notes=styling_notes,
         design_rationale=design_rationale,
         style_gaps=raw.get("style_gaps", []),
+        travel_outfit=was_travel,
         total_weight=float(raw.get("total_weight", 0.0)),
         weight_note=raw.get("weight_note", ""),
     )
@@ -446,6 +506,18 @@ async def restyle_outfit(
     return {"success": True, "data": new_outfit.model_dump(), "message": "Restyled"}
 
 
+@router.get("/{trip_id}/progress")
+async def generation_progress(trip_id: str, current_user: User = Depends(get_current_user)):
+    """How far the packing list and its looks have got, for the waiting screen."""
+    try:
+        trip = await Trip.get(trip_id)
+    except Exception:
+        trip = None
+    if not trip or trip.user_id != current_user.id:
+        raise HTTPException(status_code=404, detail="Trip not found")
+    return {"success": True, "data": await trip_progress.read(trip.id), "message": ""}
+
+
 @router.post("/{trip_id}/generate-outfit-images")
 async def generate_outfit_images(trip_id: str, current_user: User = Depends(get_current_user)):
     trip = await Trip.get(trip_id)
@@ -457,10 +529,13 @@ async def generate_outfit_images(trip_id: str, current_user: User = Depends(get_
     avatar = current_user.avatar if hasattr(current_user, "avatar") else None
     style_aesthetics = current_user.preferences.style_aesthetics if current_user.preferences else []
 
+    # The waiting screen counts looks as they finish
+    to_picture = [o for o in trip.packing_list.outfits if not o.generated_image_url]
+    finished = 0
+    await trip_progress.mark(trip.id, "picturing", 0, len(to_picture))
+
     async def _generate_for_outfit(outfit):
-        # Skip if image already generated
-        if outfit.generated_image_url:
-            return
+        nonlocal finished
         try:
             url = await generate_single_outfit_image(outfit, avatar, trip, style_aesthetics)
             if url:
@@ -469,9 +544,12 @@ async def generate_outfit_images(trip_id: str, current_user: User = Depends(get_
                 logger.warning(f"generate_single_outfit_image returned None for outfit: {outfit.name}")
         except Exception as e:
             logger.error(f"Image generation failed for outfit '{outfit.name}': {e}", exc_info=True)
+        finished += 1
+        await trip_progress.mark(trip.id, "picturing", finished, len(to_picture))
 
-    await asyncio.gather(*[_generate_for_outfit(o) for o in trip.packing_list.outfits])
+    await asyncio.gather(*[_generate_for_outfit(o) for o in to_picture])
     await trip.save()
+    await trip_progress.mark(trip.id, "done")
 
     return {"success": True, "data": trip.model_dump(), "message": "Outfit images generated"}
 

@@ -168,6 +168,32 @@
   color: var(--color-text-primary);
 }
 
+.dayEvents {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.dayEventsLabel {
+  margin: 0;
+  font-family: var(--font-body);
+  font-size: var(--text-xs);
+  font-weight: 500;
+  letter-spacing: var(--tracking-wide);
+  text-transform: uppercase;
+  color: var(--color-text-secondary);
+}
+
+.dayEvents ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-family: var(--font-body);
+  font-size: var(--text-sm);
+  line-height: 1.6;
+  color: var(--color-text-primary);
+}
+
 .note {
   font-family: var(--font-display);
   font-style: italic;
@@ -282,6 +308,25 @@
 }
 
 /* Trip cards */
+/* Past trips: heading on the left, New trip on the right */
+.sectionHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+}
+
+.newTripBtn {
+  min-height: 44px;
+  padding: 0 var(--space-5);
+  font-size: var(--text-xs);
+}
+
+/* Room above the heading when Profile's "See all" glides down to it */
+.pastSection {
+  scroll-margin-top: var(--space-8);
+}
+
 .moreBtn {
   display: inline-flex;
   align-items: center;

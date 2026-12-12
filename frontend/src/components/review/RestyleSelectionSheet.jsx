@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { createPortal } from 'react-dom'
 import { motion } from 'framer-motion'
 import styles from './RestyleSelectionSheet.module.css'
 
@@ -14,7 +15,8 @@ export default function RestyleSelectionSheet({ items, onConfirm, onCancel }) {
     })
   }
 
-  return (
+  // Rendered on the page itself so the sidebar and tab bar can't cover it
+  return createPortal(
     <motion.div
       className={styles.backdrop}
       initial={{ opacity: 0 }}
@@ -77,6 +79,7 @@ export default function RestyleSelectionSheet({ items, onConfirm, onCancel }) {
           Cancel
         </button>
       </motion.div>
-    </motion.div>
+    </motion.div>,
+    document.body
   )
 }

@@ -1,5 +1,6 @@
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, UploadFile, File, Form, Body
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
+from app.models.studio_try import StudioTry
 from typing import List, Literal, Optional
 from beanie import PydanticObjectId
 from beanie.operators import In
@@ -8,6 +9,8 @@ from app.models.item import WardrobeItem
 from app.api.deps import get_current_user
 from app.services.cloudinary_service import upload_wardrobe_item, delete_wardrobe_item
 from app.services.claude_service import regenerate_style_dna_for_user, analyse_wardrobe_item_image
+from app.services.studio_service import StudioLimitReached, apply_studio_shot, own_upload, preview_studio_shot
+from app.api.errors import friendly_error
 from app.services import usage_service
 import json
 import logging
@@ -65,6 +68,31 @@ async def analyse_wardrobe_image(
     return {"success": True, "data": result}
 
 
+class StudioPreviewBody(BaseModel):
+    session: str = Field(min_length=8, max_length=64, pattern=r"^[A-Za-z0-9-]+$")
+    image_url: str
+    public_id: str
+    name: str = ""
+    category: str = ""
+    color: List[str] = []
+    fabric: str = ""
+
+
+@router.post("/studio-preview")
+async def studio_preview(body: StudioPreviewBody, current_user: User = Depends(get_current_user)):
+    """The studio shot of a piece that's still being added, shown before it's saved.
+    Up to three regenerations per piece."""
+    if not own_upload(body.public_id, body.image_url, current_user.id):
+        raise HTTPException(status_code=400, detail="Add the photo again, then try the studio shot.")
+    try:
+        shot = await preview_studio_shot(current_user, body.session, body.image_url, body.model_dump())
+    except StudioLimitReached as e:
+        raise HTTPException(status_code=429, detail=str(e))
+    except Exception as e:
+        raise friendly_error("Studio shot", "The studio shot didn't come through. Try again in a minute.") from e
+    return {"success": True, "data": shot, "message": "Studio shot ready"}
+
+
 @router.post("/")
 async def add_item(
     background_tasks: BackgroundTasks,
@@ -81,8 +109,17 @@ async def add_item(
     image: Optional[UploadFile] = File(None),
     image_url: Optional[str] = Form(None),
     temp_public_id: Optional[str] = Form(None),
+    # Chosen while adding: the studio shot is saved as the photo, theirs kept to go back to
+    studio_public_id: Optional[str] = Form(None),
+    studio_url: Optional[str] = Form(None),
+    studio_session: Optional[str] = Form(None),
     current_user: User = Depends(get_current_user),
 ):
+    studio_folder = f"pack/studio_tmp/{current_user.id}/"
+    if studio_public_id and not (studio_public_id.startswith(studio_folder) and studio_public_id in (studio_url or "")):
+        raise HTTPException(status_code=400, detail="Make the studio shot again, then save.")
+    if await usage_service.wardrobe_room(current_user) < 1:
+        raise HTTPException(status_code=403, detail=usage_service.wardrobe_full_message(current_user))
     if not await usage_service.reserve(current_user, "items_added"):
         raise HTTPException(status_code=429, detail=usage_service.items_limit_message(current_user))
 
@@ -107,6 +144,19 @@ async def add_item(
     url = upload_result["url"]
     public_id = upload_result["public_id"]
 
+    # The studio shot they chose becomes the photo; their own stays as the original
+    original_url = original_id = ""
+    if studio_public_id:
+        try:
+            studio = await upload_wardrobe_item(studio_url, str(current_user.id))
+            original_url, original_id = url, public_id
+            url, public_id = studio["url"], studio["public_id"]
+            background_tasks.add_task(_delete_images, [studio_public_id])
+        except Exception:
+            logger.exception("Saving the chosen studio shot failed for user %s", current_user.id)
+        if studio_session:
+            await StudioTry.find(StudioTry.user_id == current_user.id, StudioTry.session == studio_session).delete()
+
     # The pre-upload Claude read from is a temporary copy: delete it now the real one exists.
     # Only this user's own uploads folder, so the id can't point anywhere else.
     if temp_public_id and temp_public_id.startswith(f"pack/inspiration/{current_user.id}/"):
@@ -126,6 +176,8 @@ async def add_item(
         weight_grams=weight_grams,
         image_url=url,
         cloudinary_public_id=public_id,
+        original_image_url=original_url,
+        original_public_id=original_id,
     )
     await item.insert()
     # background_tasks.add_task(regenerate_style_dna_for_user, str(current_user.id))
@@ -217,7 +269,46 @@ async def delete_item(
     if not item or item.user_id != current_user.id:
         raise HTTPException(status_code=404, detail="Item not found")
     await delete_wardrobe_item(item.cloudinary_public_id)
+    if item.original_public_id:
+        await delete_wardrobe_item(item.original_public_id)
     await item.delete()
     # TODO: auto-regenerate style DNA on wardrobe change (re-enable later)
     # background_tasks.add_task(regenerate_style_dna_for_user, str(current_user.id))
     return {"success": True, "data": None, "message": "Item deleted"}
+
+
+async def _own_item(item_id: str, user: User) -> WardrobeItem:
+    item = await WardrobeItem.get(item_id)
+    if not item or item.user_id != user.id:
+        raise HTTPException(status_code=404, detail="Item not found")
+    return item
+
+
+@router.post("/{item_id}/studio-shot")
+async def make_item_studio_shot(item_id: str, current_user: User = Depends(get_current_user)):
+    """Remake the item's photo as a clean shop-style studio shot. The member's own photo
+    is kept, so they can switch back."""
+    item = await _own_item(item_id, current_user)
+    try:
+        item = await apply_studio_shot(item, current_user)
+    except StudioLimitReached as e:
+        raise HTTPException(status_code=429, detail=str(e))
+    except Exception as e:
+        raise friendly_error("Studio shot", "The studio shot didn't come through. Try again in a minute.") from e
+    return {"success": True, "data": item.model_dump(), "message": "Studio shot ready"}
+
+
+@router.delete("/{item_id}/studio-shot")
+async def use_own_photo(item_id: str, current_user: User = Depends(get_current_user)):
+    """Go back to the member's own photo and drop the studio shot."""
+    item = await _own_item(item_id, current_user)
+    if not item.original_image_url:
+        return {"success": True, "data": item.model_dump(), "message": ""}
+    shot_public_id = item.cloudinary_public_id
+    item.image_url = item.original_image_url
+    item.cloudinary_public_id = item.original_public_id
+    item.original_image_url = ""
+    item.original_public_id = ""
+    await item.save()
+    await delete_wardrobe_item(shot_public_id)
+    return {"success": True, "data": item.model_dump(), "message": "Back to your photo"}

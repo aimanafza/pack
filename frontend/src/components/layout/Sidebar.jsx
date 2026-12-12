@@ -102,9 +102,14 @@ export default function Sidebar() {
             <p className={styles.userEmail}>{user.email}</p>
           </>
         )}
-        <button className={styles.logoutBtn} onClick={logout} type="button">
-          Log out
-        </button>
+        <div className={styles.accountLinks}>
+          <Link to="/settings" className={styles.logoutBtn}>
+            Settings
+          </Link>
+          <button className={styles.logoutBtn} onClick={logout} type="button">
+            Log out
+          </button>
+        </div>
       </div>
     </aside>
   )

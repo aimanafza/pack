@@ -9,6 +9,7 @@ import BackLink from '../components/ui/BackLink.jsx'
 import CustomTags from '../components/wardrobe/CustomTags.jsx'
 import ChoicePills from '../components/wardrobe/ChoicePills.jsx'
 import { subcategoryHint } from '../utils/itemFields.js'
+import useStore from '../store/index.js'
 
 
 const CATEGORIES = ['top', 'bottom', 'dress', 'outerwear', 'shoes', 'bag', 'accessory']
@@ -44,6 +45,10 @@ export default function WardrobeItemDetailPage() {
   const [deleting, setDeleting] = useState(false)
   const [confirmingDelete, setConfirmingDelete] = useState(false)
   const [showStyleModal, setShowStyleModal] = useState(false)
+  // Studio shot: a clean shop-style photo made from theirs, with theirs kept to go back to
+  const [shooting, setShooting] = useState(false)
+  const [shotError, setShotError] = useState('')
+  const updateItems = useStore((s) => s.updateItems)
   const [itemLooks, setItemLooks] = useState([])
   const [selectedLook, setSelectedLook] = useState(null)
 
@@ -126,6 +131,27 @@ export default function WardrobeItemDetailPage() {
     }
   }
 
+  async function changePhoto(makeShot) {
+    setShooting(true)
+    setShotError('')
+    try {
+      const { data } = makeShot
+        ? await api.post(`/api/v1/wardrobe/${item_id}/studio-shot`)
+        : await api.delete(`/api/v1/wardrobe/${item_id}/studio-shot`)
+      const next = data.data
+      setItem((prev) => ({ ...prev, ...next }))
+      updateItems([item_id], {
+        image_url: next.image_url,
+        cloudinary_public_id: next.cloudinary_public_id,
+        original_image_url: next.original_image_url,
+      })
+    } catch (err) {
+      setShotError(err.response?.data?.detail || "That didn't work. Check your connection and try again.")
+    } finally {
+      setShooting(false)
+    }
+  }
+
   async function handleDelete() {
     setDeleting(true)
     try {
@@ -163,13 +189,39 @@ export default function WardrobeItemDetailPage() {
       <div className={styles.layout}>
         {/* Left: image */}
         <div className={styles.imageCol}>
-          <div className={styles.imageWrap}>
+          <div className={styles.imageWrap} aria-busy={shooting}>
             {item.image_url ? (
               <img src={item.image_url} alt={item.name} className={styles.image} />
             ) : (
               <div className={styles.imagePlaceholder}>No image</div>
             )}
+            {shooting && (
+              <div className={styles.shooting} role="status">
+                <span className={styles.shootingText}>Setting up the studio...</span>
+              </div>
+            )}
           </div>
+
+          {item.image_url && (
+            <div className={styles.studio}>
+              <p className={styles.studioNote}>
+                {item.original_image_url
+                  ? 'Showing the studio shot. Your own photo is kept.'
+                  : 'Turn your photo into a clean, straight-on shop photo of the same piece.'}
+              </p>
+              <div className={styles.studioActions}>
+                <button type="button" className={styles.studioBtn} onClick={() => changePhoto(true)} disabled={shooting}>
+                  {item.original_image_url ? 'Make it again' : 'Make a studio shot'}
+                </button>
+                {item.original_image_url && (
+                  <button type="button" className={styles.studioUndo} onClick={() => changePhoto(false)} disabled={shooting}>
+                    Use my photo
+                  </button>
+                )}
+              </div>
+              {shotError && <p className={styles.studioError} role="alert">{shotError}</p>}
+            </div>
+          )}
         </div>
 
         {/* Right: view or edit */}

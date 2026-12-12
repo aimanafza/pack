@@ -160,7 +160,7 @@ export default function LookbookSection({ trip, outfits }) {
 
           <div className={styles.lookLabel}>
             <span className={styles.lookNum}>{toTitleCase(`Look ${lookNum}`)}</span>
-            <span className={styles.lookName}>{toTitleCase(outfit.day_label || outfit.name || '')}</span>
+            <span className={styles.lookName}>{toTitleCase((outfit.day_label || outfit.name || '').replace(/\s*[—–]\s*/g, ' · '))}</span>
           </div>
         </div>
 

@@ -7,6 +7,9 @@ import LookbookSection from '../LookbookSection.jsx'
 import ForwardLink from '../ui/ForwardLink.jsx'
 import CustomTags from '../wardrobe/CustomTags.jsx'
 import TripWeather from './TripWeather.jsx'
+import ChoicePills from '../wardrobe/ChoicePills.jsx'
+import { FORMALITIES } from '../../utils/itemFields.js'
+import { addDays, isoDay } from '../../utils/planDays.js'
 
 const OCCASIONS = [
   'Sightseeing', 'Business meetings', 'Casual days', 'Dinners out',
@@ -19,11 +22,91 @@ function formatDate(d) {
   })
 }
 
+// PACK writes plain sentences: no dashes in anything it shows
+const undash = (text) => (text || '').replace(/\s*[—–]\s*/g, ', ')
+
+/* ─── Vibe editor: PACK read the inspiration, the traveller has the last word ── */
+function VibeEditor({ vibe, onSave, onCancel }) {
+  const [summary, setSummary] = useState(undash(vibe.summary))
+  const [keywords, setKeywords] = useState([...(vibe.style_keywords || [])])
+  const [colours, setColours] = useState([...(vibe.color_palette || [])])
+  const [formality, setFormality] = useState(vibe.formality_level || '')
+  const [avoid, setAvoid] = useState([...(vibe.avoid || [])])
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState('')
+
+  async function save() {
+    setSaving(true)
+    setError('')
+    try {
+      await onSave({
+        summary: summary.trim(),
+        style_keywords: keywords,
+        color_palette: colours,
+        formality_level: formality,
+        avoid,
+      })
+    } catch {
+      setError("Your vibe didn't save. Check your connection and try again.")
+      setSaving(false)
+    }
+  }
+
+  return (
+    <div className={styles.vibeEditor}>
+      <div className={styles.editField}>
+        <label className={styles.editLabel} htmlFor="vibe-summary">In a few words</label>
+        <textarea
+          id="vibe-summary"
+          className={styles.editTextarea}
+          rows={4}
+          maxLength={600}
+          value={summary}
+          onChange={(e) => setSummary(e.target.value)}
+        />
+      </div>
+      <div className={styles.editField}>
+        <span className={styles.editLabel}>Style</span>
+        <CustomTags values={keywords} onChange={setKeywords} placeholder="Add a word, e.g. relaxed tailoring" label="Add a style word" />
+      </div>
+      <div className={styles.editField}>
+        <span className={styles.editLabel}>Colours</span>
+        <CustomTags values={colours} onChange={setColours} placeholder="Add a colour, e.g. camel" label="Add a colour" />
+      </div>
+      <div className={styles.editField}>
+        <span className={styles.editLabel} id="vibe-formality">Formality</span>
+        <ChoicePills
+          options={FORMALITIES}
+          value={formality}
+          onChange={setFormality}
+          labelledBy="vibe-formality"
+          allowClear
+          customPlaceholder="Add your own"
+          customLabel="Add your own formality"
+        />
+      </div>
+      <div className={styles.editField}>
+        <span className={styles.editLabel}>Avoid</span>
+        <CustomTags values={avoid} onChange={setAvoid} placeholder="Add something to avoid, e.g. logos" label="Add something to avoid" />
+      </div>
+      {error && <p className={styles.vibeError} role="alert">{error}</p>}
+      <div className={styles.editActions}>
+        <button type="button" className={styles.btnSave} onClick={save} disabled={saving || !summary.trim()}>
+          {saving ? 'Saving...' : 'Save vibe'}
+        </button>
+        <button type="button" className={styles.btnCancelEdit} onClick={onCancel} disabled={saving}>
+          Cancel
+        </button>
+      </div>
+    </div>
+  )
+}
+
 /* ─── Vibe card ─────────────────────────────────────────────────── */
 function VibeCard({ vibe }) {
   return (
     <div className={styles.vibeCard}>
-      <p className={styles.vibeSummary}>{vibe.summary}</p>
+      <p className={styles.vibeSummary}>{undash(vibe.summary)}</p>
 
       {vibe.style_keywords.length > 0 && (
         <div className={styles.vibeRow}>
@@ -68,13 +151,21 @@ function VibeCard({ vibe }) {
 }
 
 /* ─── Vibe section (left column, below trip info) ─────────────── */
-function VibeSection({ trip }) {
+function VibeSection({ trip, onSaveVibe }) {
   const hasImages = trip.inspiration_images?.length > 0
   const hasVibe = !!trip.vibe_analysis
+  const [editingVibe, setEditingVibe] = useState(false)
 
   return (
     <div className={styles.vibeSection}>
-      <p className={styles.colLabel}>Your Vibe</p>
+      <div className={styles.vibeHead}>
+        <p className={styles.colLabel}>Your Vibe</p>
+        {hasVibe && !editingVibe && (
+          <button type="button" className={styles.vibeEdit} onClick={() => setEditingVibe(true)}>
+            Edit
+          </button>
+        )}
+      </div>
 
       {hasImages && (
         <div className={styles.inspRow}>
@@ -89,7 +180,16 @@ function VibeSection({ trip }) {
         </div>
       )}
 
-      {hasVibe ? (
+      {hasVibe && editingVibe ? (
+        <VibeEditor
+          vibe={trip.vibe_analysis}
+          onCancel={() => setEditingVibe(false)}
+          onSave={async (vibe) => {
+            await onSaveVibe(vibe)
+            setEditingVibe(false)
+          }}
+        />
+      ) : hasVibe ? (
         <VibeCard vibe={trip.vibe_analysis} />
       ) : hasImages ? (
         <p className={styles.analyzingText}>Analyzing your vibe...</p>
@@ -308,11 +408,27 @@ function EditTripForm({ trip, onSave, onCancel }) {
   const [notes, setNotes] = useState(trip.notes || '')
   const [saving, setSaving] = useState(false)
 
+  // A new departure can be today up to a year ahead; a trip already under way keeps its own
+  const today = isoDay(new Date())
+  const earliest = trip.start_date < today ? trip.start_date : today
+  const lastStart = addDays(today, 365)
+  const dateProblem =
+    startDate !== trip.start_date && startDate < today ? 'Pick a departure date from today onwards.'
+      : startDate > lastStart ? 'Trips can be planned up to a year ahead. Pick an earlier departure.'
+        : endDate < startDate ? 'Pick a return date on or after your departure.'
+          : ''
+
+  function changeStart(value) {
+    setStartDate(value)
+    if (value && endDate < value) setEndDate(value)
+  }
+
   function toggleOccasion(occ) {
     setOccasions((prev) => prev.includes(occ) ? prev.filter((o) => o !== occ) : [...prev, occ])
   }
 
   async function handleSave() {
+    if (dateProblem) return
     setSaving(true)
     await onSave({ name, destination, start_date: startDate, end_date: endDate, occasions, notes })
     setSaving(false)
@@ -335,13 +451,14 @@ function EditTripForm({ trip, onSave, onCancel }) {
       <div className={styles.editRow}>
         <div className={styles.editField}>
           <label className={styles.editLabel}>Depart</label>
-          <input className={styles.editInput} type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} />
+          <input className={styles.editInput} type="date" value={startDate} min={earliest} max={lastStart} onChange={(e) => changeStart(e.target.value)} />
         </div>
         <div className={styles.editField}>
           <label className={styles.editLabel}>Return</label>
           <input className={styles.editInput} type="date" value={endDate} min={startDate} onChange={(e) => setEndDate(e.target.value)} />
         </div>
       </div>
+      {dateProblem && <p className={styles.editError} role="alert">{dateProblem}</p>}
 
       <div className={styles.editField}>
         <label className={styles.editLabel}>Occasions</label>
@@ -372,7 +489,7 @@ function EditTripForm({ trip, onSave, onCancel }) {
       </div>
 
       <div className={styles.editActions}>
-        <button className={styles.btnSave} onClick={handleSave} disabled={saving} type="button">
+        <button className={styles.btnSave} onClick={handleSave} disabled={saving || !!dateProblem} type="button">
           {saving ? 'Saving...' : 'Save changes'}
         </button>
         <button className={styles.btnCancelEdit} onClick={onCancel} disabled={saving} type="button">
@@ -394,6 +511,12 @@ export default function TripDetail({ trip, onGeneratePacking, onUnapproveOutfits
   async function handleDelete() {
     setDeleting(true)
     await onDeleteTrip()
+  }
+
+  // A changed vibe changes the styling, so offer to restyle like any other edit
+  async function handleSaveVibe(vibe) {
+    await onEditTrip(trip.id, { vibe_analysis: vibe })
+    if (trip.packing_list) setRegenPrompt(true)
   }
 
   async function handleSave(updates) {
@@ -514,7 +637,7 @@ export default function TripDetail({ trip, onGeneratePacking, onUnapproveOutfits
                 <p className={styles.tripNotes}>{trip.notes}</p>
               )}
 
-              <VibeSection trip={trip} />
+              <VibeSection trip={trip} onSaveVibe={handleSaveVibe} />
             </div>
 
             {/* Right column */}

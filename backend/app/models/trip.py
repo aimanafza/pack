@@ -58,6 +58,8 @@ class Outfit(BaseModel):
     style_gaps: List[str] = []                   # items not in wardrobe that would complete the look
     total_weight: float = 0.0
     weight_note: str = ""              # e.g. "1.4kg — lightest outfit, ideal for travel days"
+    # What the traveller wears on the journey: worn, not packed, and it is Day 1's look
+    travel_outfit: bool = False
     generated_image_url: Optional[str] = None
     lookbook_image_url: Optional[str] = None
 
@@ -76,6 +78,10 @@ class PackingList(BaseModel):
     weight_status: str = "under"       # under | at_limit | over
     unique_item_count: int = 0         # how many physical items to actually pack
     versatility_note: str = ""         # e.g. "Your jeans work across 3 outfits"
+    # Space: what the bags hold and what the unique pieces need, in litres
+    space_litres: float = 0.0          # usable space across the trip's bags (0 = no bags given)
+    space_used_litres: float = 0.0     # packed pieces, less the coat and shoes worn to travel
+    space_note: str = ""               # e.g. "Fills about 70% of your bags' space"
 
 
 class BagPlan(BaseModel):

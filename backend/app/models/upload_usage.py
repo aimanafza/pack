@@ -10,6 +10,7 @@ class UploadUsage(Document):
     month: str                 # "2026-10"
     items_added: int = 0       # new wardrobe items saved; deleting an item never gives one back
     photos_read: int = 0       # photos Claude read to autofill, saved or not
+    studio_shots: int = 0      # item photos remade as studio shots, kept or not
 
     class Settings:
         name = "upload_usage"

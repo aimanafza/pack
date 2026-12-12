@@ -1,5 +1,8 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { getLocation, timezoneFields } from '../utils/location.js'
+import { Link, Navigate, useLocation } from 'react-router-dom'
+import { hasContent, useTripInProgress } from '../store/tripInProgress.js'
+import TripDrafts from '../components/plan/TripDrafts.jsx'
 import { AnimatePresence } from 'framer-motion'
 import api from '../utils/api.js'
 import useStore from '../store/index.js'
@@ -33,17 +36,6 @@ function gridStart(month) {
   return addDays(month, -((first.getDay() + 6) % 7))
 }
 
-function getLocation() {
-  return new Promise((resolve) => {
-    if (!navigator.geolocation) return resolve(null)
-    navigator.geolocation.getCurrentPosition(
-      (pos) => resolve({ lat: pos.coords.latitude, lon: pos.coords.longitude }),
-      () => resolve(null),
-      { timeout: 6000, maximumAge: 30 * 60 * 1000 },
-    )
-  })
-}
-
 // Without a calendar, the day of the week and any trip are the best guide to what a
 // day holds. The stylist is told this is a guess so it keeps the look versatile.
 function inferOccasion(iso, trips, user) {
@@ -53,7 +45,23 @@ function inferOccasion(iso, trips, user) {
   return user?.preferences?.dresses_for?.includes('Work') ? 'office' : 'everyday'
 }
 
+// Kept while the app is open, so coming back to Plan shows the day's look straight away
+// and only refreshes quietly in the background. Reset when the day changes.
+const planCache = { today: '', looks: null, forecast: null, here: null, outfitIndex: 0 }
+
+// A trip being planned when the member left for another page: Plan reopens it.
+// Not after Back from New trip, which saves it to drafts instead.
 export default function PlanPage() {
+  const { state } = useLocation()
+  const [resume] = useState(() => {
+    const trip = useTripInProgress.getState()
+    return !state?.leftNewTrip && !trip.drafted && hasContent(trip.current())
+  })
+  if (resume) return <Navigate to="/trips/new" replace />
+  return <PlanBody />
+}
+
+function PlanBody() {
   const wardrobe = useStore((s) => s.wardrobe)
   const { trips, fetchTrips, deleteTrip } = useTrips()
   const { fetchWardrobe } = useWardrobe()
@@ -63,15 +71,32 @@ export default function PlanPage() {
   const [month, setMonth] = useState(() => monthStart(isoDay(new Date())))
   const [openDay, setOpenDay] = useState(null)   // date whose sheet is open
 
-  const [looks, setLooks] = useState({})          // date -> look
-  const [outfitIndex, setOutfitIndex] = useState(0)
-  const [status, setStatus] = useState('loading') // loading | generating | ready | empty | error
+  const cached = planCache.today === today && planCache.looks ? planCache : null
+  // Location switched off in Settings since the last visit: don't show its weather
+  const locationOff = useStore.getState().user?.location_on === false
+  const [looks, setLooks] = useState(() => cached?.looks || {})          // date -> look
+  const [outfitIndex, setOutfitIndex] = useState(() => cached?.outfitIndex || 0)
+  // loading | generating | ready | empty | error
+  const [status, setStatus] = useState(() => (cached?.looks?.[today] ? 'ready' : 'loading'))
   const [error, setError] = useState('')
-  const [forecast, setForecast] = useState({ city: '', days: [] })
+  const [forecast, setForecast] = useState(() => (!locationOff && cached?.forecast) || { city: '', days: [] })
+  const [here, setHere] = useState(() => (!locationOff && cached?.here) || null)          // where the weather is for
   const [planning, setPlanning] = useState({})    // date -> true while a look is styled
   const [showAllPast, setShowAllPast] = useState(false)
   const [isPhone, setIsPhone] = useState(() => window.matchMedia('(max-width: 767px)').matches)
   const location = useRef(undefined)
+  // Days changed on this page (picked, styled). A slower load that started before the
+  // change must not put the older copy back, so these days keep what's on screen.
+  const changedHere = useRef(new Set())
+  const keepChanged = (fresh) => (prev) => {
+    const next = { ...prev, ...fresh }
+    for (const iso of changedHere.current) if (prev[iso]) next[iso] = prev[iso]
+    return next
+  }
+
+  useEffect(() => {
+    Object.assign(planCache, { today, looks, forecast, here, outfitIndex })
+  }, [today, looks, forecast, here, outfitIndex])
 
   const byId = useMemo(() => Object.fromEntries(wardrobe.map((i) => [i.id, i])), [wardrobe])
   const todayLook = looks[today]
@@ -105,8 +130,10 @@ export default function PlanPage() {
       auto,
       lat: loc?.lat ?? null,
       lon: loc?.lon ?? null,
+      ...timezoneFields(),
       context_note: 'No calendar is connected, so the occasion is a guess from the day of the week. Keep the looks versatile.',
     })
+    changedHere.current.add(iso)
     setLooks((prev) => ({ ...prev, [iso]: data.data }))
     if (isToday) {
       setOutfitIndex(0)
@@ -140,13 +167,13 @@ export default function PlanPage() {
     async function load() {
       try {
         const [weekRes] = await Promise.all([
-          api.get(`/api/v1/daily/days?start=${gridStart(monthStart(today))}&days=42`),
+          api.get('/api/v1/daily/days', { params: { start: gridStart(monthStart(today)), days: 42, ...timezoneFields() } }),
           fetchWardrobe(),
           fetchTrips(),
         ])
         if (cancelled) return
         const weekLooks = weekRes.data.data || {}
-        setLooks(weekLooks)
+        setLooks(keepChanged(weekLooks))
 
         const existing = weekLooks[today]
         // Too few pieces to style from yet: point to the wardrobe instead of asking the
@@ -156,7 +183,8 @@ export default function PlanPage() {
           return
         }
         if (existing) {
-          setOutfitIndex(existing.chosen_outfit_index ?? 0)
+          // Coming back keeps the option they were looking at
+          if (!cached) setOutfitIndex(existing.chosen_outfit_index ?? 0)
           setStatus('ready')
         } else {
           await styleToday(true)
@@ -170,20 +198,39 @@ export default function PlanPage() {
     }
     load()
 
-    where().then(async (loc) => {
-      if (!loc || cancelled) return
-      try {
-        const { data } = await api.get(`/api/v1/weather/forecast?lat=${loc.lat}&lon=${loc.lon}`)
-        if (!cancelled) setForecast(data.data)
-      } catch { /* the week still works without weather */ }
-    })
+    where().then((loc) => { if (loc && !cancelled) setHere(loc) })
     return () => { cancelled = true }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [today])
 
+  // Weather for every day from today to the end of the month on screen: the forecast
+  // for the next 16 days, then the typical weather for that date. Fetched again as
+  // the person moves to later months, and kept for months already seen.
+  useEffect(() => {
+    if (!here) return
+    const until = addDays(gridStart(month), 41)
+    if (until < today) return
+    let cancelled = false
+    api.get(`/api/v1/weather/forecast?lat=${here.lat}&lon=${here.lon}&until=${until}`)
+      .then(({ data }) => {
+        if (cancelled) return
+        setForecast((prev) => {
+          const byDate = Object.fromEntries((prev.days || []).map((d) => [d.date, d]))
+          for (const d of data.data.days || []) byDate[d.date] = d
+          return {
+            city: data.data.city || prev.city,
+            days: Object.values(byDate).sort((a, b) => a.date.localeCompare(b.date)),
+          }
+        })
+      })
+      .catch(() => { /* the calendar still works without weather */ })
+    return () => { cancelled = true }
+  }, [here, month, today])
+
   async function wearThis() {
     try {
       const { data } = await api.post(`/api/v1/daily/${todayLook.id || todayLook.look_id}/choose`, { outfit_index: outfitIndex })
+      changedHere.current.add(today)
       setLooks((prev) => ({ ...prev, [today]: { ...prev[today], ...data.data, id: prev[today].id } }))
     } catch {
       setError("Couldn't save today's look. Try again.")
@@ -207,6 +254,7 @@ export default function PlanPage() {
 
   async function chooseFor(iso, look, index) {
     const { data } = await api.post(`/api/v1/daily/${look.id || look.look_id}/choose`, { outfit_index: index })
+    changedHere.current.add(iso)
     setLooks((prev) => ({ ...prev, [iso]: { ...prev[iso], ...data.data } }))
     if (iso === today) setOutfitIndex(index)
   }
@@ -232,6 +280,42 @@ export default function PlanPage() {
   // Phones show trips two to a row, so they get an even number before "See all"
   const previewCount = isPhone ? 4 : 3
   const visiblePast = showAllPast ? pastTrips : pastTrips.slice(0, previewCount)
+
+  // "See all" on Profile opens /plan#past-trips and lands straight on Past trips. The
+  // today look and calendar above can still be loading, so the heading is held in place
+  // while they fill in, until the person scrolls themselves.
+  const { hash, state: routeState } = useLocation()
+  // Just back from New trip: say where the trip went
+  const draftNote = {
+    saved: 'Your trip is saved in Drafts. Continue it any time.',
+    failed: "Your trip couldn't be saved to Drafts. It's still open on New trip.",
+  }[routeState?.draftNote] || ''
+  // Said once: a reload or coming back later doesn't repeat it
+  useEffect(() => {
+    if (routeState?.draftNote) window.history.replaceState({ ...window.history.state, usr: null }, '')
+  }, [routeState])
+  const landedOn = useRef('')
+  const pastShown = pastTrips.length > 0
+  // Before paint, so the first frame is already at Past trips
+  useLayoutEffect(() => {
+    if (hash !== '#past-trips' || !pastShown || landedOn.current === hash) return
+    landedOn.current = hash
+    const land = () => document.getElementById('past-trips')?.scrollIntoView({ block: 'start' })
+    land()
+    const observer = new ResizeObserver(land)
+    observer.observe(document.body)
+    const release = () => {
+      observer.disconnect()
+      window.removeEventListener('wheel', release)
+      window.removeEventListener('touchstart', release)
+      window.removeEventListener('keydown', release)
+    }
+    window.addEventListener('wheel', release, { passive: true })
+    window.addEventListener('touchstart', release, { passive: true })
+    window.addEventListener('keydown', release)
+    const timer = setTimeout(release, 4000)
+    return () => { clearTimeout(timer); release() }
+  }, [hash, pastShown])
 
   const fullDate = parseDay(today).toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })
   const shortDate = parseDay(today).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })
@@ -259,7 +343,9 @@ export default function PlanPage() {
       planning: !!planning[iso],
       longLabel: d.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' }),
       weekday: d.toLocaleDateString('en-US', { weekday: 'long' }),
-      weather: fc ? `${fc.high_c}° ${fc.condition.toLowerCase()}` : '',
+      // "~" marks typical weather for the date, past the 16-day forecast
+      weather: fc && iso >= today ? `${fc.source === 'typical' ? '~' : ''}${fc.high_c}° ${fc.condition.toLowerCase()}` : '',
+      weatherTypical: fc?.source === 'typical',
       trip: tripOn(trips, iso),
       thumbs: !inMonth ? [] : outfitItems(look?.generated_outfits?.[look.chosen_outfit_index ?? 0], byId)
         .filter((p) => p.image_url).slice(0, 3),
@@ -343,7 +429,14 @@ export default function PlanPage() {
                 <div className={styles.chips}>
                   {weatherChip && <span className={styles.chip}>{weatherChip}</span>}
                   {city && <span className={styles.chip}>{city}</span>}
-                  {/* A calendar chip joins these once a calendar can be connected */}
+                </div>
+              )}
+              {todayLook?.calendar_events?.length > 0 && (
+                <div className={styles.dayEvents}>
+                  <p className={styles.dayEventsLabel}>Dressed for your calendar</p>
+                  <ul>
+                    {todayLook.calendar_events.slice(0, 4).map((line) => <li key={line}>{line}</li>)}
+                  </ul>
                 </div>
               )}
 
@@ -410,6 +503,8 @@ export default function PlanPage() {
         ))}
       </section>
 
+      <TripDrafts note={draftNote} noteIsError={routeState?.draftNote === 'failed'} />
+
       {laterTrips.length > 0 && (
         <section aria-label="Upcoming trips" className={styles.section}>
           <p className={styles.label}>Coming up</p>
@@ -420,8 +515,13 @@ export default function PlanPage() {
       )}
 
       {pastTrips.length > 0 && (
-        <section aria-label="Past trips" className={styles.section}>
-          <p className={styles.label}>Past trips</p>
+        <section id="past-trips" aria-label="Past trips" className={`${styles.section} ${styles.pastSection}`}>
+          <div className={styles.sectionHead}>
+            <p className={styles.label}>Past trips</p>
+            <button type="button" className={`${styles.btnPrimary} ${styles.newTripBtn}`} onClick={goToNewTrip}>
+              New trip +
+            </button>
+          </div>
           <div className={styles.tripGrid}>
             {visiblePast.map((trip) => <TripCard key={trip.id} trip={trip} onDelete={deleteTrip} past />)}
           </div>

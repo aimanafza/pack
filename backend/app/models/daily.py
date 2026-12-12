@@ -32,6 +32,13 @@ class DailyStylingPrefs(BaseModel):
     notifications_enabled: bool = False
     calendar_connected: bool = False
     calendar_provider: Optional[str] = None
+    # Kept from the member's last visit, so their look can be styled at their own midnight
+    tz: str = ""
+    tz_offset: Optional[int] = None    # minutes behind UTC, from the browser
+    lat: Optional[float] = None
+    lon: Optional[float] = None
+    last_seen: Optional[datetime] = None
+    prestyled_for: str = ""            # the local date already styled overnight
 
 
 class StyleInsights(BaseModel):
@@ -60,6 +67,7 @@ class DailyLook(Document):
     vibe: Optional[str] = None
     weather_summary: str = ""
     location: str = ""  # city the weather came from, shown beside it on Plan
+    calendar_events: List[str] = []  # the day's events the look was styled for, e.g. "09:00 Board meeting"
     generated_outfits: List[DailyOutfit] = []
     chosen_outfit_index: Optional[int] = None
     chosen_item_ids: List[str] = []

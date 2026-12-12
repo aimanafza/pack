@@ -80,6 +80,12 @@
   border-top: var(--border-thin);
 }
 
+.accountLinks {
+  display: flex;
+  align-items: center;
+  gap: var(--space-5);
+}
+
 .userName {
   font-family: var(--font-body);
   font-size: var(--text-sm);
@@ -95,7 +101,7 @@
   font-family: var(--font-body);
   font-size: var(--text-xs);
   color: var(--color-text-tertiary);
-  margin-bottom: var(--space-4);
+  margin-bottom: var(--space-3);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -117,4 +123,11 @@
 
 .logoutBtn:hover {
   color: var(--color-text-primary);
+}
+
+.accountLinks .logoutBtn {
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  text-decoration: none;
 }
