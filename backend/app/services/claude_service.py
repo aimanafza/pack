@@ -2191,11 +2191,13 @@ async def analyse_wardrobe_item_image(image_url: str, focus: str = "") -> dict:
     (`pieces`), whether the photo is cluttered or badly cropped, and its pixel size."""
     try:
         import httpx, base64, io
-        from PIL import Image
         async with httpx.AsyncClient() as http:
             r = await http.get(image_url, timeout=15)
             b64 = base64.b64encode(r.content).decode()
+            # The pixel size only sharpens how outfit photos are cut into pieces. It's imported
+            # here so a server without Pillow still reads the photo instead of failing it.
             try:
+                from PIL import Image
                 picture = Image.open(io.BytesIO(r.content))
                 size = picture.size
                 # Phone photos stored on their side show upright: swap to match what's seen
