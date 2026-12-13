@@ -44,18 +44,22 @@ async def upload_wardrobe_item(file, user_id: str) -> dict:
                 raise
 
     folder = f"pack/wardrobe/{user_id}"
+    # A full-size phone photo cut out as PNG comes to 15 to 20 MB, over Cloudinary's 10 MB
+    # file limit, and removal then fails. 2000px on the long side stays well under it.
+    fit = {"width": 2000, "height": 2000, "crop": "limit"}
     try:
         result = await asyncio.to_thread(cloudinary.uploader.upload,
             file,
             folder=folder,
             resource_type="image",
-            transformation=[{"effect": "background_removal"}],
+            transformation=[fit, {"effect": "background_removal"}],
             format="png",
         )
         return {"url": result["secure_url"], "public_id": result["public_id"], "background_removed": True}
     except Exception as e:
         logger.error(f"Background removal failed for user {user_id}, saving the original photo: {e}")
-        result = await asyncio.to_thread(cloudinary.uploader.upload, file, folder=folder, resource_type="image")
+        result = await asyncio.to_thread(cloudinary.uploader.upload, file, folder=folder, resource_type="image",
+                                         transformation=[fit])
         return {"url": result["secure_url"], "public_id": result["public_id"], "background_removed": False}
 
 

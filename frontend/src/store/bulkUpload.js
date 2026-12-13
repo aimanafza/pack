@@ -2,7 +2,7 @@ import { create } from 'zustand'
 import api from '../utils/api.js'
 import { resizeImage } from '../utils/resizeImage.js'
 import { missingField } from '../utils/itemFields.js'
-import { normalizeImages } from '../utils/images.js'
+import { isHeic, isImageFile, normalizeImage } from '../utils/images.js'
 
 // Bulk upload lives here, not in the review page, so photos keep uploading and the
 // review keeps its progress while the user moves around the app. The server holds the
@@ -152,10 +152,22 @@ const useBulkUpload = create((set, get) => ({
   },
 
   uploadOne: async (item) => {
+    let file = item.file
+    try {
+      // iPhone photos (HEIC) become JPEGs here, card by card, so every card shows from the
+      // moment the photos are picked instead of after the slowest conversion
+      if (isHeic(file)) {
+        file = await normalizeImage(file)
+        get().updateItem(item.key, { file, previewUrl: URL.createObjectURL(file) })
+      }
+    } catch (err) {
+      get().updateItem(item.key, { status: 'upload_failed', error: err.message })
+      return
+    }
     try {
       const fd = new FormData()
       fd.append('batch_id', item.batchId)
-      fd.append('image', await resizeImage(item.file))
+      fd.append('image', await resizeImage(file))
       const { data } = await api.post('/api/v1/drafts/', fd, { headers: { 'Content-Type': 'multipart/form-data' } })
       get().updateItem(item.key, { ...fromDraft(data.data), file: null })
     } catch (err) {
@@ -169,8 +181,8 @@ const useBulkUpload = create((set, get) => ({
   },
 
   startUploads: async (fileList) => {
-    // iPhone photos (HEIC) become JPEGs first, so they preview and upload like any other
-    const files = await normalizeImages(fileList)
+    // Cards appear straight away; iPhone photos are converted as each one uploads
+    const files = [...(fileList || [])].filter(isImageFile)
     if (files.length === 0) return
     set({ notice: '' })
 
@@ -215,7 +227,8 @@ const useBulkUpload = create((set, get) => ({
       status: 'uploading',
       fields: EMPTY_FIELDS,
       error: '',
-      previewUrl: URL.createObjectURL(file),
+      // Chrome can't show HEIC, so those cards wait for their converted copy
+      previewUrl: isHeic(file) ? '' : URL.createObjectURL(file),
       file,
     }))
     set((s) => ({ items: [...s.items, ...placeholders], loaded: true }))

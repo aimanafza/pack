@@ -212,7 +212,7 @@ export default function BulkUploadPage() {
                   onKeyDown={(e) => (e.key === 'Enter' || (selecting && e.key === ' ')) && (e.preventDefault(), open())}
                 >
                   {isChosen && <span className={styles.chosenTick} aria-hidden="true">✓</span>}
-                  <img src={photoOf(item)} alt="" loading="lazy" />
+                  {photoOf(item) && <img src={photoOf(item)} alt="" loading="lazy" />}
                   {label && (
                     <span className={`${styles.status} ${busy ? styles.statusBusy : ''} ${!busy ? styles.statusAttention : ''}`}>
                       {label}
