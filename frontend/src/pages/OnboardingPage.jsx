@@ -397,8 +397,11 @@ export default function OnboardingPage() {
                   {wardrobe.length > 0 ? 'Add more photos' : 'Add photos'}
                 </button>
                 <TakePhotoButton className={styles.secondary} onFiles={choosePhotos} />
-                {hasStarter && (
+                {hasStarter ? (
                   <button type="button" className={styles.primary} onClick={next}>Continue</button>
+                ) : (
+                  // Pieces can be added later from the wardrobe; only this step is skipped
+                  <button type="button" className={styles.textBtn} onClick={() => go(at('style'))}>Skip this step</button>
                 )}
               </div>
               <input
