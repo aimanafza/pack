@@ -303,7 +303,8 @@ export default function BulkUploadPage() {
           <button
             className={styles.btnPrimary}
             type="button"
-            onClick={addToWardrobe}
+            // Called with nothing: a click event here would be taken for a list of chosen pieces
+            onClick={() => addToWardrobe()}
             disabled={!!adding || counts.inProgress > 0 || counts.complete === 0}
           >
             {adding ? 'Adding...' : `Add ${plural(counts.complete, 'item')}`}
