@@ -47,20 +47,28 @@ async def upload_wardrobe_item(file, user_id: str) -> dict:
     # A full-size phone photo cut out as PNG comes to 15 to 20 MB, over Cloudinary's 10 MB
     # file limit, and removal then fails. 2000px on the long side stays well under it.
     fit = {"width": 2000, "height": 2000, "crop": "limit"}
-    try:
-        result = await asyncio.to_thread(cloudinary.uploader.upload,
-            file,
-            folder=folder,
-            resource_type="image",
-            transformation=[fit, {"effect": "background_removal"}],
-            format="png",
-        )
-        return {"url": result["secure_url"], "public_id": result["public_id"], "background_removed": True}
-    except Exception as e:
-        logger.error(f"Background removal failed for user {user_id}, saving the original photo: {e}")
-        result = await asyncio.to_thread(cloudinary.uploader.upload, file, folder=folder, resource_type="image",
-                                         transformation=[fit])
-        return {"url": result["secure_url"], "public_id": result["public_id"], "background_removed": False}
+    # Removal now and then fails when several pieces are saved at once and works on a
+    # second try, so it gets three tries before the original photo is kept
+    for attempt in range(3):
+        try:
+            result = await asyncio.to_thread(cloudinary.uploader.upload,
+                file,
+                folder=folder,
+                resource_type="image",
+                transformation=[fit, {"effect": "background_removal"}],
+                format="png",
+            )
+            return {"url": result["secure_url"], "public_id": result["public_id"], "background_removed": True}
+        except Exception as e:
+            if attempt < 2:
+                logger.warning(f"Background removal try {attempt + 1} failed for user {user_id}, trying again: {e}")
+                await asyncio.sleep(2 * (attempt + 1))
+            else:
+                logger.error(f"Background removal failed for user {user_id}, saving the original photo: {e}")
+
+    result = await asyncio.to_thread(cloudinary.uploader.upload, file, folder=folder, resource_type="image",
+                                     transformation=[fit])
+    return {"url": result["secure_url"], "public_id": result["public_id"], "background_removed": False}
 
 
 async def delete_wardrobe_item(public_id: str) -> None:
