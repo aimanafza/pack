@@ -58,8 +58,27 @@ async def _find_entry(email: str):
 ALREADY = {
     "account": "You already have a PACK account. Sign in with this email.",
     "approved": "You're already in. Check your inbox for your invite, or sign in.",
+    "resent": "Your invite had expired, so we've sent you a new one. Check your inbox.",
     "pending": "Your request is already in. We'll email you as soon as your spot is ready.",
 }
+
+
+def _invite_expired(entry: WaitlistEntry) -> bool:
+    """An approved invite nobody signed up with before its link ran out."""
+    return (entry.status == "approved" and not entry.token_used
+            and entry.invite_token_expires is not None
+            and datetime.utcnow() > entry.invite_token_expires)
+
+
+async def _issue_invite(entry: WaitlistEntry) -> None:
+    """A fresh single-use signup link, emailed to them. Any older link stops working."""
+    token = str(uuid.uuid4())
+    entry.status = "approved"
+    entry.invite_token = token
+    entry.invite_token_expires = datetime.utcnow() + timedelta(days=INVITE_TOKEN_EXPIRE_DAYS)
+    entry.token_used = False
+    await entry.save()
+    send_invite_email(entry.email, token, INVITE_TOKEN_EXPIRE_DAYS)
 
 
 @router.post("")
@@ -74,6 +93,12 @@ async def join_waitlist(body: WaitlistBody):
         return {"success": True, "data": {"already": True, "status": "account"}, "message": ALREADY["account"]}
 
     existing = await _find_entry(email)
+    if existing and _invite_expired(existing):
+        # Approved, but the link ran out before they used it. Send a new one rather
+        # than a dead end. A new link lasts 14 days, so this can't be used to flood
+        # someone's inbox.
+        await _issue_invite(existing)
+        return {"success": True, "data": {"already": True, "status": "resent"}, "message": ALREADY["resent"]}
     if existing:
         # A turned-down request reads the same as a waiting one
         state = "approved" if existing.status == "approved" else "pending"
@@ -124,17 +149,8 @@ async def confirm_approve_waitlist(email: str, secret: str = Query(...)):
 async def approve_waitlist(email: str, secret: str = Query(...)):
     _check_secret(secret)
     entry = await _get_entry(email)
-
-    token = str(uuid.uuid4())
-    entry.status = "approved"
-    entry.invite_token = token
-    entry.invite_token_expires = datetime.utcnow() + timedelta(days=INVITE_TOKEN_EXPIRE_DAYS)
-    entry.token_used = False
-    await entry.save()
-
-    send_invite_email(email, token, INVITE_TOKEN_EXPIRE_DAYS)
-
-    return _page("PACK", "Approved.", f"Invite sent to {html.escape(email)}")
+    await _issue_invite(entry)
+    return _page("PACK", "Approved.", f"Invite sent to {html.escape(entry.email)}")
 
 
 @router.get("/reject/{email}", response_class=HTMLResponse)
