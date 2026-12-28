@@ -38,6 +38,9 @@ export default function RegisterPage() {
 
   // The invited email comes from the invite itself, so it's filled in and can't be mistyped
   const [invitedEmail, setInvitedEmail] = useState('')
+  // Set when the link can't be used: 'used' sends them to sign in, anything else
+  // to the home page, where entering their email sends a fresh invite if it expired
+  const [deadInvite, setDeadInvite] = useState('')
 
   useEffect(() => {
     // No token in the address: the link is broken or wasn't issued
@@ -51,7 +54,11 @@ export default function RegisterPage() {
         setEmail(data.data.email)
       })
       .catch((err) => {
-        if (err.response?.status === 404) setError(err.response.data.detail)
+        const status = err.response?.status
+        if ([404, 409, 410].includes(status)) {
+          setError(err.response.data.detail)
+          setDeadInvite(status === 409 ? 'used' : 'expired')
+        }
       })
   }, [token, navigate])
 
@@ -89,6 +96,23 @@ export default function RegisterPage() {
       <div className={styles.layout}>
         <main className={styles.main}>
           <p className={styles.label}>You&apos;re invited</p>
+          {deadInvite ? (
+            // The link can't create an account, so show the way forward instead of a form
+            <>
+              <h1 className={styles.headline}>
+                {deadInvite === 'used' ? 'You already have an account.' : 'This invite has run out.'}
+              </h1>
+              <p className={styles.subhead} role="alert">{error}</p>
+              <button
+                type="button"
+                className={styles.nextStepBtn}
+                onClick={() => navigate(deadInvite === 'used' ? '/auth' : '/')}
+              >
+                {deadInvite === 'used' ? 'Sign in' : 'Get a new invite'}
+              </button>
+            </>
+          ) : (
+          <>
           <h1 className={styles.headline}>Create your account.</h1>
           <p className={styles.subhead}>A few details, and your wardrobe gets its stylist.</p>
 
@@ -158,6 +182,8 @@ export default function RegisterPage() {
               </a>.
             </p>
           </form>
+          </>
+          )}
         </main>
 
         <div className={styles.scene} aria-hidden="true">

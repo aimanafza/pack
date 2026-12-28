@@ -89,9 +89,14 @@ async def invite_details(invite_token: str):
     """The email an invite was sent to, so sign-up can fill it in. The token is a random
     UUID only the invited person has, and nothing is returned for a used or expired one."""
     entry = await WaitlistEntry.find_one(WaitlistEntry.invite_token == invite_token)
-    if (not entry or entry.status != "approved" or entry.token_used
-            or (entry.invite_token_expires and datetime.utcnow() > entry.invite_token_expires)):
-        raise HTTPException(status_code=404, detail="This invite link has expired or was already used.")
+    # Each dead end says what to do next: 404 unknown or replaced link, 409 already
+    # used, 410 expired
+    if not entry or entry.status != "approved":
+        raise HTTPException(status_code=404, detail="This invite link no longer works. Use the newest invite we emailed you, or enter your email on the PACK home page.")
+    if entry.token_used:
+        raise HTTPException(status_code=409, detail="This invite was already used to create an account. Sign in instead.")
+    if entry.invite_token_expires and datetime.utcnow() > entry.invite_token_expires:
+        raise HTTPException(status_code=410, detail="This invite has expired. Enter your email on the PACK home page and we'll send you a new one.")
     return {"success": True, "data": {"email": entry.email}, "message": ""}
 
 
@@ -104,7 +109,7 @@ async def register(body: RegisterBody):
     if not waitlist_entry or waitlist_entry.status != "approved" or waitlist_entry.token_used:
         raise HTTPException(status_code=403, detail="Invalid or already used invite token.")
     if waitlist_entry.invite_token_expires and datetime.utcnow() > waitlist_entry.invite_token_expires:
-        raise HTTPException(status_code=403, detail="This invite has expired. Ask for a new invite.")
+        raise HTTPException(status_code=403, detail="This invite has expired. Enter your email on the PACK home page and we'll send you a new one.")
     if waitlist_entry.email != body.email:
         raise HTTPException(status_code=403, detail="This invite is for a different email address.")
 
